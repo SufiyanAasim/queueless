@@ -15,7 +15,7 @@
     "lint": "echo 'Add ESLint in v2'"
   },
   "dependencies": {
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "canvas-confetti": "^1.9.4",
     "firebase": "^12.19.0",
     "qrcode": "^1.5.4",
