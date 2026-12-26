@@ -1,74 +1,57 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { apiGetShare } from '../services/api.js';
-
-function fmtWait(seconds) {
-  if (!seconds || seconds <= 0) return '—';
-  const m = Math.round(seconds / 60);
-  return m < 60 ? `~${m}m` : `~${Math.floor(m / 60)}h ${m % 60}m`;
-}
+import { formatMinutes } from '../utils/tokens.js';
+import { Empty, Loading, Page, PageHeader, Stat } from '../components/ui.jsx';
 
 function Snapshot({ share }) {
   const d = share.data || {};
   if (share.type === 'analytics' || share.type === 'queue_snapshot') {
+    const wait = d.estimatedWaitSeconds ?? d.avgWaitSeconds;
     const stats = [
-      ['Total issued', d.totalIssued],
-      ['Waiting now', d.waitingCount],
-      ['Now serving', d.nowServing != null ? `#${d.nowServing}` : '—'],
-      ['Est. wait', d.estimatedWaitSeconds != null ? fmtWait(d.estimatedWaitSeconds) : (d.avgWaitSeconds != null ? `${Math.round(d.avgWaitSeconds / 60)}m` : '—')],
+      ['Tokens issued', d.totalIssued],
+      ['Waiting', d.waitingCount],
+      ['Now serving', d.nowServing === undefined ? undefined : d.nowServing ?? 'None'],
+      ['Expected wait', wait === undefined ? undefined : wait > 0 ? formatMinutes(wait) : 'No wait'],
     ].filter(([, v]) => v !== undefined);
-    return (
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-rule">
-        {stats.map(([label, value]) => (
-          <div key={label} className="bg-paper p-5 text-center">
-            <div className="font-display text-3xl num">{value ?? '—'}</div>
-            <div className="label text-[10px] mt-1">{label}</div>
-          </div>
-        ))}
-      </div>
-    );
+    return <div className="panel stats grid-cols-2 sm:grid-cols-4">{stats.map(([label, value]) => <div key={label}><Stat label={label} value={value ?? 0} /></div>)}</div>;
   }
   if (share.type === 'token') {
     return (
-      <div className="text-center py-6">
-        <div className="font-display text-7xl tracking-tightest num text-accent">{d.number != null ? String(d.number).padStart(2, '0') : '—'}</div>
-        <div className="mt-3 text-sm text-graphite">{d.service || ''} · {d.status || ''}</div>
+      <div className="panel p-8 text-center">
+        <div className="text-7xl font-semibold tracking-[-0.045em] text-accent">{d.number != null ? String(d.number).padStart(3, '0') : 'None'}</div>
+        <p className="mt-2 text-graphite">{[d.service, d.status].filter(Boolean).join(', ')}</p>
       </div>
     );
   }
-  return <pre className="text-xs bg-cream border border-rule p-4 overflow-auto">{JSON.stringify(d, null, 2)}</pre>;
+  return (
+    <dl className="panel rows">
+      {Object.entries(d).map(([k, v]) => (
+        <div key={k} className="px-5 py-3 grid sm:grid-cols-[200px_1fr] gap-x-4"><dt className="font-semibold">{k}</dt><dd className="break-words">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd></div>
+      ))}
+    </dl>
+  );
 }
 
 export default function ShareView() {
   const { id } = useParams();
   const [share, setShare] = useState(null);
-  const [err, setErr] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    apiGetShare(id)
-      .then(setShare)
-      .catch(e => setErr(e.response?.status === 410 ? 'This shared link has expired.' : 'Shared item not found.'))
-      .finally(() => setLoading(false));
+    apiGetShare(id).then(setShare).catch(e => setError(
+      e.response?.status === 410 ? 'This link has expired' : e.response ? 'This link does not work' : 'This page could not be loaded'
+    ));
   }, [id]);
 
-  if (loading) return <div className="max-w-2xl mx-auto px-6 py-20 text-center text-graphite animate-pulse">Loading…</div>;
-  if (err) return (
-    <div className="max-w-2xl mx-auto px-6 py-20 text-center">
-      <div className="font-display text-3xl text-ash">{err}</div>
-    </div>
-  );
-
+  if (error) return <Page width="form"><Empty title={error}>Ask the person who shared it for a new one.</Empty></Page>;
+  if (!share) return <Loading />;
   return (
-    <div className="max-w-2xl mx-auto px-6 py-12">
-      <div className="flex items-center justify-between mb-6 print:hidden">
-        <div className="label">QueueLess · Shared</div>
-        <button onClick={() => window.print()} className="btn-secondary text-sm">Print</button>
-      </div>
-      <h1 className="font-display text-4xl tracking-tightest leading-none mb-2">{share.title}</h1>
-      <p className="text-xs text-graphite mb-8">Snapshot · {new Date(share.createdAt).toLocaleString()}</p>
+    <Page width="reading">
+      <PageHeader title={share.title} sub={`As it was on ${new Date(share.createdAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`}>
+        <button onClick={() => window.print()} className="btn-secondary">Print</button>
+      </PageHeader>
       <Snapshot share={share} />
-      <p className="mt-8 text-[11px] text-graphite">Read-only snapshot shared via a secure link. Live data may differ.</p>
-    </div>
+    </Page>
   );
 }

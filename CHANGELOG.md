@@ -4,6 +4,33 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## Unreleased
+
+### New interface
+
+- Every page is redrawn in one glass style, in light and dark, from phones to wall displays.
+- The organisation name, whether the queue is open, and the current notice show on every customer page.
+- Queue control lists every counter in one table with its own call button. Free counters fold away.
+
+### Fixes
+
+- Wait estimates use how long a visit takes, not how long people waited. They no longer grow with the line.
+- People in line at a queue that is disabled or replaced stay on the dashboard and can still be called.
+- The assistant and forecast now count the built-in counters. They used to report nobody waiting.
+- Charts and the daily trend use Pakistan time instead of the server's UTC clock.
+- The last customer in line can be finished when nobody is waiting behind them.
+- A wrong current password no longer signs people out.
+- Saving one setting no longer clears the others, and optional settings can be emptied.
+- Bookings are sent as requests that staff confirm, and past times cannot be picked.
+- Pages say when live figures are unavailable instead of showing zeros. Staff screens keep working without the live connection.
+- Reports print dark on white from either theme.
+
+### Tests
+
+- Tests never load the real `.env` or reach a real database.
+
+---
+
 ## QueueLess v1.6.0 — Cosmos
 
 Codename **Cosmos** · _LAN Connectivity & UI Polish_. LAN support, UI fixes, performance improvements, session expiry, and a professional repository structure.

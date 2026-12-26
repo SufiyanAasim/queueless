@@ -1,8 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
-import { api } from '../services/api.js';
-
-const STAFF_TOKEN_KEY = 'queueless.staffToken';
-const STAFF_USER_KEY  = 'queueless.staffUser';
+import { api, STAFF_TOKEN_KEY, STAFF_USER_KEY } from '../services/api.js';
 
 const StaffContext = createContext(null);
 
@@ -60,4 +57,3 @@ export function StaffProvider({ children }) {
 }
 
 export const useStaff = () => useContext(StaffContext);
-export { STAFF_TOKEN_KEY };

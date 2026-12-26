@@ -1,12 +1,11 @@
 import { createContext, useContext, useState, useCallback } from 'react';
-import { apiLogin, TOKEN_KEY } from '../services/api.js';
+import { apiLogin, TOKEN_KEY, ADMIN_USER_KEY } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const raw = localStorage.getItem('queueless.adminUser');
-    return raw ? JSON.parse(raw) : null;
+    try { return JSON.parse(localStorage.getItem(ADMIN_USER_KEY) || 'null'); } catch { return null; }
   });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -17,7 +16,7 @@ export function AuthProvider({ children }) {
     try {
       const data = await apiLogin(username, password);
       localStorage.setItem(TOKEN_KEY, data.token);
-      localStorage.setItem('queueless.adminUser', JSON.stringify(data.user));
+      localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(data.user));
       setUser(data.user);
       return true;
     } catch (e) {
@@ -30,14 +29,14 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem('queueless.adminUser');
+    localStorage.removeItem(ADMIN_USER_KEY);
     setUser(null);
   }, []);
 
   const updateUser = useCallback((patch) => {
     setUser(prev => {
       const next = typeof patch === 'function' ? patch(prev) : { ...prev, ...patch };
-      localStorage.setItem('queueless.adminUser', JSON.stringify(next));
+      localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(next));
       return next;
     });
   }, []);

@@ -3,6 +3,7 @@ import { api } from './client.js';
 // Staff portal (authenticated as a staff member).
 export const apiStaffQueue          = () => api.get('/staff/queue').then(r => r.data);
 export const apiStaffCallNext       = () => api.post('/staff/queue/call-next', {}).then(r => r.data);
+export const apiStaffSkipToken      = (tokenId) => api.post(`/staff/queue/skip/${tokenId}`).then(r => r.data);
 export const apiStaffPinLogin       = (pin) => api.post('/staff/login/pin', { pin }).then(r => r.data);
 export const apiStaffProfile        = () => api.get('/staff/profile').then(r => r.data);
 export const apiUpdateStaffProfile  = (data) => api.put('/staff/profile', data).then(r => r.data);

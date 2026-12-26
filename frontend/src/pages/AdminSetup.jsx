@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link, Navigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useAppConfig } from '../hooks/useAppConfig.js';
+import { publishAppConfig, useAppConfig } from '../hooks/useAppConfig.js';
+import { useQueues } from '../hooks/useQueues.js';
 import { apiUpdateConfig } from '../services/api.js';
 import { INDUSTRY_PROFILES } from '../utils/industry.js';
+import { apiError } from '../utils/tokens.js';
+import { Field, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 const CITIES = [
   'Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar',
@@ -11,202 +14,105 @@ const CITIES = [
   'Abbottabad', 'Mardan', 'Gujrat', 'Larkana', 'Sheikhupura',
 ];
 
+const toForm = (cfg) => ({
+  industry: cfg.industry || 'general',
+  orgName: cfg.orgName && cfg.orgName !== 'QueueLess' ? cfg.orgName : '',
+  location: cfg.location || '',
+  displayMessage: cfg.displayMessage || '',
+  slaMinutes: cfg.slaMinutes ? String(cfg.slaMinutes) : '',
+  autoResetTime: cfg.autoResetTime || '',
+});
+
 export default function AdminSetup() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const cfg = useAppConfig();
-
-  const [industry, setIndustry] = useState('general');
-  const [orgName, setOrgName] = useState('');
-  const [location, setLocation] = useState('');
-  const [displayMessage, setDisplayMessage] = useState('');
-  const [slaMinutes, setSlaMinutes] = useState('');
-  const [autoResetTime, setAutoResetTime] = useState('');
-  const [otherCity, setOtherCity] = useState(false);
+  const { hasCustom } = useQueues();
+  const [edits, setEdits] = useState({});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  // Pre-populate from existing config when editing settings
-  useEffect(() => {
-    if (!cfg) return;
-    if (cfg.industry) setIndustry(cfg.industry);
-    if (cfg.orgName && cfg.orgName !== 'QueueLess') setOrgName(cfg.orgName);
-    if (cfg.location) { setLocation(cfg.location); setOtherCity(!CITIES.includes(cfg.location)); }
-    if (cfg.displayMessage) setDisplayMessage(cfg.displayMessage);
-    if (cfg.slaMinutes) setSlaMinutes(String(cfg.slaMinutes));
-    if (cfg.autoResetTime) setAutoResetTime(cfg.autoResetTime);
-  }, [cfg?.orgName, cfg?.industry, cfg?.location, cfg?.displayMessage, cfg?.slaMinutes, cfg?.autoResetTime]);
+  const [message, setMessage] = useState(null);
 
   if (!user) return <Navigate to="/admin/login" replace />;
 
-  const handleSave = async () => {
-    if (!orgName.trim()) { setError('Please enter your organisation name.'); return; }
+  // Saved settings with this person's unsaved edits on top.
+  const form = { ...toForm(cfg), ...edits };
+  const set = (k) => (e) => { setEdits(f => ({ ...f, [k]: e.target.value })); setMessage(null); };
+
+  const save = async (e) => {
+    e.preventDefault();
     setSaving(true);
-    setError(null);
+    setMessage(null);
+    const next = {
+      industry: form.industry,
+      orgName: form.orgName.trim(),
+      location: form.location.trim() || null,
+      displayMessage: form.displayMessage.trim() || null,
+      slaMinutes: form.slaMinutes ? Number(form.slaMinutes) : null,
+      autoResetTime: form.autoResetTime || null,
+    };
     try {
-      const trimmedLocation = location.trim() || null;
-      const trimmedMessage = displayMessage.trim() || null;
-      const parsedSla = slaMinutes ? Number(slaMinutes) : null;
-      const trimmedReset = autoResetTime || null;
-      await apiUpdateConfig(industry, orgName.trim(), trimmedLocation, trimmedMessage, parsedSla, trimmedReset);
-      const newCfg = {
-        ...(cfg || {}),
-        industry,
-        orgName: orgName.trim(),
-        location: trimmedLocation,
-        displayMessage: trimmedMessage,
-        slaMinutes: parsedSla,
-        autoResetTime: trimmedReset,
-      };
-      localStorage.setItem('queueless.appConfig', JSON.stringify(newCfg));
-      // Notify all useAppConfig consumers (footer status bar, etc.) immediately.
-      window.dispatchEvent(new CustomEvent('queueless:config', { detail: newCfg }));
-      navigate('/admin');
-    } catch (e) {
-      setError(e.response?.data?.error || 'Could not save. Please try again.');
+      await apiUpdateConfig(next.industry, next.orgName, next.location, next.displayMessage, next.slaMinutes, next.autoResetTime);
+      publishAppConfig({ ...cfg, ...next });
+      setEdits({});
+      setMessage(['success', 'Settings saved.']);
+    } catch (err) {
+      setMessage(['error', apiError(err, 'The settings could not be saved. Please try again.')]);
     } finally {
       setSaving(false);
     }
   };
 
-  const isEditing = cfg?.orgName && cfg.orgName !== 'QueueLess';
-
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 xl:px-10 py-12">
-      <div className="label mb-4">{isEditing ? 'Settings' : 'First-time setup'}</div>
-      <h1 className="font-display text-5xl tracking-tightest leading-[0.95]">Configure your queue</h1>
-      <p className="mt-4 text-graphite max-w-xl">
-        Set your organisation name and location. The Industry Type sets the default queues customers see — you can add your own under Queues.
-      </p>
-
-      <div className="mt-10">
-        <span className="label block mb-2">Organisation name</span>
-        <input
-          type="text"
-          value={orgName}
-          onChange={e => setOrgName(e.target.value)}
-          placeholder="e.g. Shifa Hospital, Meezan Bank Gulshan Branch"
-          className="w-full sm:max-w-md border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink"
-        />
-      </div>
-
-      <div className="mt-8">
-        <span className="label block mb-1">City / Location</span>
-        <p className="text-xs text-graphite mb-3">Shown in the status bar and on printed tokens.</p>
-        <div className="flex flex-col sm:flex-row gap-3 sm:max-w-md">
-          <select
-            value={otherCity ? 'Other' : location}
-            onChange={e => {
-              const v = e.target.value;
-              if (v === 'Other') { setOtherCity(true); setLocation(''); }
-              else { setOtherCity(false); setLocation(v); }
-            }}
-            className="w-full border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink"
-          >
-            <option value="">Select a city…</option>
-            {CITIES.map(c => <option key={c} value={c}>{c}</option>)}
-            <option value="Other">Other…</option>
-          </select>
-          {otherCity && (
-            <input
-              type="text"
-              value={location}
-              onChange={e => setLocation(e.target.value)}
-              placeholder="Enter your city"
-              className="w-full border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink"
-            />
-          )}
-        </div>
-      </div>
-
-      <div className="mt-10">
-        <span className="label block mb-1">Industry Type</span>
-        <p className="text-xs text-graphite mb-4">Sets the default queues for your organisation. Add or customise individual queues under <span className="font-medium">Queues</span>.</p>
-        <div className="grid sm:grid-cols-2 gap-4">
-          {Object.entries(INDUSTRY_PROFILES).map(([key, profile]) => (
-            <button
-              key={key}
-              onClick={() => setIndustry(key)}
-              className={`text-left p-6 border transition-all ${
-                industry === key
-                  ? 'border-ink bg-ink text-paper'
-                  : 'border-rule bg-cream hover:border-ink'
-              }`}
-            >
-              <div className="label" style={industry === key ? { color: '#F7F3EC99' } : {}}>
-                {industry === key ? 'Selected' : 'Profile'}
-              </div>
-              <div className="mt-3 font-display text-2xl leading-tight">{profile.name}</div>
-              <div className={`mt-2 text-xs ${industry === key ? 'text-paper/70' : 'text-graphite'}`}>
-                {profile.services.map(s => s.title).join(' · ')}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Display board section */}
-      <div className="mt-12 pt-8 border-t border-rule">
-        <span className="label block mb-1">Display board</span>
-        <div className="mt-6">
-          <span className="label block mb-1">Welcome message <span className="normal-case font-normal text-graphite">(optional)</span></span>
-          <p className="text-xs text-graphite mb-3">Shown permanently on the display board — e.g. "Welcome to Shifa Hospital. Please take a seat."</p>
-          <textarea
-            value={displayMessage}
-            onChange={e => setDisplayMessage(e.target.value)}
-            placeholder="e.g. Welcome to Shifa Hospital. Please take a seat."
-            rows={3}
-            maxLength={300}
-            className="w-full sm:max-w-lg border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink resize-none"
-          />
-        </div>
-      </div>
-
-      {/* Queue behaviour section */}
-      <div className="mt-10 pt-8 border-t border-rule">
-        <span className="label block mb-6">Queue behaviour</span>
-        <div className="grid sm:grid-cols-2 gap-6">
-          <div>
-            <span className="label block mb-1">SLA wait target <span className="normal-case font-normal text-graphite">(minutes)</span></span>
-            <p className="text-xs text-graphite mb-3">Alert threshold for overdue tokens on the dashboard.</p>
-            <input
-              type="number"
-              min="1"
-              max="999"
-              value={slaMinutes}
-              onChange={e => setSlaMinutes(e.target.value)}
-              placeholder="e.g. 20"
-              className="w-full border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink"
-            />
+    <Page width="reading" className="!mx-0">
+      <PageHeader title="Settings" sub="How your organisation appears to customers, and how the queue behaves." />
+      <form onSubmit={save} className="space-y-4">
+        <section className="panel panel-pad">
+          <h2 className="section-title mb-4">Organisation</h2>
+          <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+            <Field label="Name" hint="Shown on every page, the display board and printed tokens.">
+              <input value={form.orgName} onChange={set('orgName')} required maxLength={100} placeholder="Shifa Hospital" className="field" />
+            </Field>
+            <Field label="City or branch" hint="Pick a city or type your own.">
+              <input value={form.location} onChange={set('location')} list="cities" maxLength={100} placeholder="Karachi" className="field" />
+              <datalist id="cities">{CITIES.map(c => <option key={c} value={c} />)}</datalist>
+            </Field>
           </div>
-          <div>
-            <span className="label block mb-1">Daily auto-reset time</span>
-            <p className="text-xs text-graphite mb-3">Queue resets automatically at this time each day (server time).</p>
-            <input
-              type="time"
-              value={autoResetTime}
-              onChange={e => setAutoResetTime(e.target.value)}
-              className="w-full border border-rule bg-cream px-4 py-3 text-sm focus:outline-none focus:border-ink"
-            />
+        </section>
+
+        <section className="panel panel-pad">
+          <h2 className="section-title">Type of organisation</h2>
+          <p className="mt-1 mb-4 text-sm text-graphite">
+            {hasCustom ? <>You have your own queues, so customers see those. Edit them under <Link to="/admin/queues" className="link">Queues</Link>.</> : <>Sets the counters customers see. You can replace them under <Link to="/admin/queues" className="link">Queues</Link>.</>}
+          </p>
+          <div role="radiogroup" aria-label="Type of organisation" className="grid sm:grid-cols-2 gap-2">
+            {Object.entries(INDUSTRY_PROFILES).map(([key, profile]) => (
+              <button key={key} type="button" role="radio" aria-checked={form.industry === key} onClick={() => set('industry')({ target: { value: key } })} className="choice p-4">
+                <span className="block font-semibold">{profile.name}</span>
+                <span className="block mt-0.5 text-[13px] text-graphite">{profile.services.map(s => s.title).join(', ')}</span>
+              </button>
+            ))}
           </div>
-        </div>
-      </div>
+        </section>
 
-      {error && (
-        <div className="mt-6 p-4 border border-accent bg-accent/5 text-accent-deep text-sm">{error}</div>
-      )}
+        <section className="panel panel-pad">
+          <h2 className="section-title mb-4">Display board and queue</h2>
+          <div className="space-y-5">
+            <Field label="Welcome message" hint="Optional. Shown on the display board when no other notice is up.">
+              <textarea value={form.displayMessage} onChange={set('displayMessage')} rows={2} maxLength={300} placeholder="Welcome to Shifa Hospital. Please take a seat." className="field" />
+            </Field>
+            <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+              <Field label="Longest wait you accept, in minutes" hint="The dashboard warns you when someone waits longer.">
+                <input type="number" min="1" max="999" value={form.slaMinutes} onChange={set('slaMinutes')} placeholder="20" className="field" />
+              </Field>
+              <Field label="Reset the queue every day at" hint="Pakistan time. Clears all tokens and starts from 1. Leave empty to reset by hand.">
+                <input type="time" value={form.autoResetTime} onChange={set('autoResetTime')} className="field" />
+              </Field>
+            </div>
+          </div>
+        </section>
 
-      <div className="mt-10 pt-8 border-t border-rule flex flex-wrap items-center gap-4">
-        <button onClick={handleSave} disabled={saving} className="btn-primary">
-          {saving ? 'Saving…' : isEditing ? 'Save changes →' : 'Save & open dashboard →'}
-        </button>
-        <Link to="/admin/change-password" className="btn-secondary text-sm">
-          Change password
-        </Link>
-        <Link to="/admin/manage" className="btn-secondary text-sm">
-          Manage admins
-        </Link>
-      </div>
-    </div>
+        {message && <Notice tone={message[0]}>{message[1]}</Notice>}
+        <button disabled={saving || !form.orgName.trim()} className="btn-primary btn-lg">{saving ? 'Saving…' : 'Save settings'}</button>
+      </form>
+    </Page>
   );
 }

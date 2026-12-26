@@ -13,6 +13,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem(KEY, dark ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#10161B' : '#E4E9ED');
   }, [dark]);
 
   return (

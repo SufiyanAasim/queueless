@@ -1,199 +1,98 @@
-import { useEffect, useState } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useQueues } from '../hooks/useQueues.js';
 import { apiFeedback, apiSubmitFeedback } from '../services/api.js';
-import { useAppConfig } from '../hooks/useAppConfig.js';
-import { getServiceLabel, getServices } from '../utils/industry.js';
+import { apiError, servicePrefix } from '../utils/tokens.js';
+import { StarPicker, Stars } from '../components/StarRating.jsx';
+import { Empty, Field, Loading, Notice, Page, PageHeader, Stat } from '../components/ui.jsx';
 
-function Stars({ rating }) {
-  return (
-    <span className="text-warn">
-      {'★'.repeat(rating)}{'☆'.repeat(5 - rating)}
-    </span>
-  );
-}
+function RecordForm({ onSaved }) {
+  const [form, setForm] = useState({ token: '', rating: 0, comment: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
 
-function StarPicker({ value, onChange }) {
-  const [hovered, setHovered] = useState(0);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    // A pasted ticket link works as well as the bare ID.
+    const id = form.token.match(/[0-9a-f-]{36}/i)?.[0] || form.token.trim();
+    try { await apiSubmitFeedback(id, form.rating, form.comment.trim() || null); onSaved(); }
+    catch (err) { setError(apiError(err, 'The feedback could not be saved.')); setBusy(false); }
+  };
+
   return (
-    <div className="flex gap-1">
-      {[1,2,3,4,5].map(n => (
-        <button key={n} type="button"
-          onClick={() => onChange(n)}
-          onMouseEnter={() => setHovered(n)}
-          onMouseLeave={() => setHovered(0)}
-          className={`text-3xl transition-colors ${n <= (hovered || value) ? 'text-warn' : 'text-ash'}`}
-        >★</button>
-      ))}
-    </div>
+    <form onSubmit={submit} className="panel panel-pad mb-4 space-y-4">
+      <h2 className="section-title">Record feedback given in person</h2>
+      <Field label="Token link or ID" hint="Copy it from the customer's ticket page. The visit must be finished.">
+        <input value={form.token} onChange={e => setForm(f => ({ ...f, token: e.target.value }))} required placeholder="3f2b8c1e-9d4a-4c57-8e21-0b6a7f5d1c93" className="field" />
+      </Field>
+      <div><span className="field-label">Rating</span><StarPicker value={form.rating} onChange={rating => setForm(f => ({ ...f, rating }))} /></div>
+      <Field label="Comment" hint="Optional"><textarea value={form.comment} onChange={e => setForm(f => ({ ...f, comment: e.target.value }))} rows={2} maxLength={500} className="field" /></Field>
+      {error && <Notice tone="error">{error}</Notice>}
+      <button disabled={busy || !form.rating} className="btn-primary">{busy ? 'Saving…' : 'Save feedback'}</button>
+    </form>
   );
 }
 
 export default function AdminFeedback() {
   const { user } = useAuth();
-  const cfg = useAppConfig();
+  const signedIn = Boolean(user);
+  const { labelOf, industry } = useQueues();
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [showRecord, setShowRecord] = useState(false);
-  const [form, setForm] = useState({ tokenId: '', rating: 0, comment: '' });
+  const [error, setError] = useState(null);
   const [recording, setRecording] = useState(false);
-  const [recordError, setRecordError] = useState(null);
-  const [recordSuccess, setRecordSuccess] = useState(false);
 
-  const reload = () => apiFeedback().then(setData).finally(() => setLoading(false));
-
-  useEffect(() => {
-    if (!user) return;
-    reload();
-  }, [user]);
-
-  const handleRecord = async (e) => {
-    e.preventDefault();
-    if (!form.tokenId.trim()) { setRecordError('Token ID is required.'); return; }
-    if (!form.rating) { setRecordError('Please select a rating.'); return; }
-    setRecording(true); setRecordError(null);
-    try {
-      await apiSubmitFeedback(form.tokenId.trim(), form.rating, form.comment.trim() || null);
-      setRecordSuccess(true);
-      setForm({ tokenId: '', rating: 0, comment: '' });
-      setTimeout(() => { setRecordSuccess(false); setShowRecord(false); reload(); }, 1500);
-    } catch (e) {
-      setRecordError(e.response?.data?.error || 'Could not record feedback.');
-    } finally {
-      setRecording(false);
-    }
-  };
+  const load = useCallback(() => apiFeedback()
+    .then(d => { setData(d); setError(null); })
+    .catch(e => { setError(apiError(e, 'The feedback could not be loaded.')); setData(d => d || {}); }), []);
+  useEffect(() => { if (signedIn) load(); }, [signedIn, load]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
 
-  if (loading) {
-    return <div className="max-w-7xl mx-auto px-4 sm:px-6 xl:px-10 py-24 text-center text-graphite">Loading feedback…</div>;
-  }
-
-  const { entries = [], avgRating, total } = data || {};
-
-  const byService = {};
-  entries.forEach(e => {
-    if (!byService[e.service]) byService[e.service] = { total: 0, sum: 0, count: 0 };
-    byService[e.service].total++;
-    byService[e.service].sum += e.rating;
-    byService[e.service].count++;
-  });
+  const { entries = [], avgRating, total = 0 } = data || {};
+  const services = {};
+  entries.forEach(e => { (services[e.service] ||= []).push(e.rating); });
+  const rows = Object.entries(services).map(([id, r]) => ({ id, count: r.length, avg: r.reduce((a, b) => a + b, 0) / r.length })).sort((a, b) => a.avg - b.avg);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 xl:px-10 py-10">
-      <div className="flex items-end justify-between mb-10 flex-wrap gap-4">
-        <div>
-          <div className="label">Admin · Feedback</div>
-          <h1 className="font-display text-5xl tracking-tightest leading-none mt-2">Customer feedback</h1>
-        </div>
-        <div className="flex gap-3 flex-wrap">
-          <button onClick={() => { setShowRecord(v => !v); setRecordError(null); }} className="btn-primary text-sm">
-            {showRecord ? 'Cancel' : '+ Record feedback'}
-          </button>
-          <Link to="/admin" className="btn-secondary text-sm">Back to dashboard</Link>
-        </div>
-      </div>
-
-      {/* Record feedback panel */}
-      {showRecord && (
-        <div className="mb-10 border border-rule bg-cream p-6">
-          <div className="label mb-4">Record verbal / in-person feedback</div>
-          <form onSubmit={handleRecord} className="space-y-4">
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="label block mb-1.5">Token ID</label>
-                <input
-                  type="text"
-                  value={form.tokenId}
-                  onChange={e => setForm(f => ({ ...f, tokenId: e.target.value }))}
-                  placeholder="e.g. tok_abc123"
-                  className="w-full border border-rule bg-paper px-4 py-2.5 text-sm focus:outline-none focus:border-ink"
-                />
-              </div>
-              <div>
-                <label className="label block mb-1.5">Rating</label>
-                <StarPicker value={form.rating} onChange={r => setForm(f => ({ ...f, rating: r }))} />
-              </div>
-            </div>
-            <div>
-              <label className="label block mb-1.5">Comment (optional)</label>
-              <textarea
-                value={form.comment}
-                onChange={e => setForm(f => ({ ...f, comment: e.target.value }))}
-                rows={3}
-                maxLength={500}
-                placeholder="Customer's verbal feedback…"
-                className="w-full border border-rule bg-paper px-4 py-2.5 text-sm focus:outline-none focus:border-ink resize-none"
-              />
-            </div>
-            {recordError && <div className="p-3 border border-accent bg-accent/5 text-accent-deep text-sm">{recordError}</div>}
-            {recordSuccess && <div className="p-3 border border-success bg-success/5 text-success text-sm">Feedback recorded successfully.</div>}
-            <button type="submit" disabled={recording} className="btn-primary text-sm">
-              {recording ? 'Recording…' : 'Save feedback'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-rule mb-10">
-        <div className="bg-paper p-6">
-          <div className="label">Total responses</div>
-          <div className="font-display text-5xl tracking-tightest mt-2">{total}</div>
-        </div>
-        <div className="bg-paper p-6">
-          <div className="label">Average rating</div>
-          <div className="font-display text-5xl tracking-tightest mt-2">{avgRating || '—'}</div>
-          {avgRating && <div className="mt-1 text-warn text-lg">{'★'.repeat(Math.round(avgRating))}</div>}
-        </div>
-        <div className="bg-paper p-6 col-span-2 sm:col-span-1">
-          <div className="label mb-3">By service</div>
-          {Object.keys(byService).length === 0 ? (
-            <p className="text-xs text-graphite">No data yet.</p>
-          ) : (
-            <div className="space-y-1.5">
-              {Object.entries(byService).map(([svc, d]) => (
-                <div key={svc} className="flex justify-between text-xs">
-                  <span className="text-graphite">{getServiceLabel(svc, cfg.industry)}</span>
-                  <span className="font-medium text-warn">{'★'.repeat(Math.round(d.sum / d.count))} {(d.sum / d.count).toFixed(1)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Entries */}
-      {entries.length === 0 ? (
-        <div className="text-center py-16 text-graphite border border-rule">
-          <div className="font-display text-3xl text-ash">No feedback yet</div>
-          <p className="mt-2 text-sm">Customers will see a feedback prompt after being served.</p>
-        </div>
+    <Page>
+      <PageHeader title="Feedback" sub="What customers said after their visit.">
+        <button onClick={() => setRecording(v => !v)} className="btn-secondary">{recording ? 'Close' : 'Record feedback'}</button>
+      </PageHeader>
+      {recording && <RecordForm onSaved={() => { setRecording(false); load(); }} />}
+      {error && <Notice tone="error" className="mb-4">{error}</Notice>}
+      {!data ? <Loading>Loading feedback</Loading> : entries.length === 0 ? (
+        !error && <Empty title="No feedback yet">Customers are asked for a rating once their visit is finished.</Empty>
       ) : (
-        <div className="space-y-3">
-          <div className="label mb-2">{entries.length} response{entries.length !== 1 ? 's' : ''}</div>
-          {entries.map(e => (
-            <div key={e.tokenId} className="border border-rule bg-cream p-5">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="flex items-center gap-3">
-                  <span className="font-display text-2xl num">#{String(e.tokenNumber).padStart(2, '0')}</span>
-                  <div>
-                    <div className="text-xs text-graphite">{getServiceLabel(e.service, cfg.industry)}</div>
-                    <Stars rating={e.rating} />
-                  </div>
-                </div>
-                <span className="text-xs text-graphite font-mono">
-                  {new Date(e.submittedAt).toLocaleString()}
-                </span>
-              </div>
-              {e.comment && (
-                <p className="mt-3 text-sm text-ink border-t border-rule pt-3">{e.comment}</p>
-              )}
+        <div className="grid xl:grid-cols-[300px_1fr] gap-4 items-start">
+          <div className="space-y-4">
+            <div className="panel stats grid-cols-2">
+              <div><Stat label="Average" value={avgRating} hint="out of 5" /></div>
+              <div><Stat label="Responses" value={total} /></div>
             </div>
-          ))}
+            <section className="panel panel-pad">
+              <h2 className="font-semibold">By service</h2>
+              <p className="text-[13px] text-graphite">Lowest rated first</p>
+              <ul className="mt-2 rows">
+                {rows.map(r => <li key={r.id} className="py-2 flex justify-between gap-3 text-sm"><span>{labelOf(r.id)}</span><span className="whitespace-nowrap"><span className="font-semibold">{r.avg.toFixed(1)}</span> <span className="text-graphite">from {r.count}</span></span></li>)}
+              </ul>
+            </section>
+          </div>
+          <ul className="panel rows">
+            {entries.map(e => (
+              <li key={e.tokenId} className="px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <span className="flex items-center gap-3"><Stars rating={e.rating} /><span className="text-sm font-semibold">{labelOf(e.service)}</span></span>
+                  <span className="text-[13px] text-graphite">{servicePrefix(e.service, industry)}-{String(e.tokenNumber).padStart(3, '0')}, {new Date(e.submittedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                </div>
+                {e.comment && <p className="mt-2 break-words">{e.comment}</p>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-    </div>
+    </Page>
   );
 }

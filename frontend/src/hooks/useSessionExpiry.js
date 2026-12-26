@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useStaff } from '../context/StaffContext.jsx';
 import { ADMIN_TOKEN_KEY, STAFF_TOKEN_KEY } from '../services/api.js';
+import { setFlash } from '../utils/flash.js';
 
 const CHECK_INTERVAL_MS = 30_000;
 
@@ -37,8 +38,9 @@ export function useSessionExpiry() {
         const token = localStorage.getItem(ADMIN_TOKEN_KEY);
         const exp = token ? tokenExpiry(token) : 0;
         if (!token || (exp && exp <= now)) {
+          setFlash('expired');
           logout();
-          navigate('/admin/login', { replace: true, state: { sessionExpired: true } });
+          navigate('/admin/login', { replace: true });
           return;
         }
       }
@@ -47,8 +49,9 @@ export function useSessionExpiry() {
         const token = localStorage.getItem(STAFF_TOKEN_KEY);
         const exp = token ? tokenExpiry(token) : 0;
         if (!token || (exp && exp <= now)) {
+          setFlash('expired');
           staffLogout();
-          navigate('/staff/login', { replace: true, state: { sessionExpired: true } });
+          navigate('/staff/login', { replace: true });
         }
       }
     };

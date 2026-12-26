@@ -1,14 +1,20 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Navigate, Link, useParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { refreshAppConfig } from '../hooks/useAppConfig.js';
+import { useQueues } from '../hooks/useQueues.js';
 import {
   apiGetQueue, apiUpdateQueue, apiSetQueueEnabled, apiArchiveQueue, apiDeleteQueue,
   apiListStaff, apiAssignStaffQueue, apiQueueAnalytics,
 } from '../services/api.js';
+import { apiError, formatMinutes, hourName } from '../utils/tokens.js';
+import BarChart from '../components/BarChart.jsx';
 import QueueForm, { formToPayload } from '../components/QueueForm.jsx';
+import QueueStatusChips, { queueCode } from '../components/QueueStatusChips.jsx';
 import ShareDialog from '../components/ShareDialog.jsx';
+import { Chip, Field, Loading, Notice, Page, PageHeader, Stat } from '../components/ui.jsx';
 
-function QueueAnalytics({ queueId }) {
+function History({ queueId, label }) {
   const [data, setData] = useState(null);
   const [sharing, setSharing] = useState(false);
   useEffect(() => {
@@ -16,125 +22,83 @@ function QueueAnalytics({ queueId }) {
     apiQueueAnalytics(queueId).then(d => { if (active) setData(d); }).catch(() => {});
     return () => { active = false; };
   }, [queueId]);
-
+  const close = useCallback(() => setSharing(false), []);
   if (!data) return null;
-  const hours = Object.entries(data.peakHours || {}).map(([h, n]) => ({ h: Number(h), n })).sort((a, b) => a.h - b.h);
-  const max = Math.max(...hours.map(x => x.n), 1);
-  const fmt12 = (h) => h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`;
 
+  const bars = Object.entries(data.peakHours || {}).map(([h, value]) => ({ h: Number(h), label: hourName(Number(h)), value })).sort((a, b) => a.h - b.h);
   return (
-    <div className="mt-10">
-      <div className="flex items-center justify-between mb-1">
-        <h2 className="font-display text-2xl tracking-tightest">Queue analytics</h2>
-        <button onClick={() => setSharing(true)} className="btn-secondary text-xs">Share snapshot</button>
+    <section className="panel panel-pad">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="section-title">Activity</h2>
+        <button onClick={() => setSharing(true)} className="btn-secondary btn-sm">Share</button>
       </div>
-      <p className="text-sm text-graphite mb-4">Lifetime activity for this counter.</p>
+      <p className="mt-1 text-sm text-graphite">{data.totalIssued} token{data.totalIssued === 1 ? '' : 's'} so far{data.avgWaitSeconds != null ? `, average wait ${formatMinutes(data.avgWaitSeconds)}` : ''}.</p>
+      {bars.length > 0 && <div className="mt-4"><h3 className="label mb-2">Tokens by hour</h3><BarChart label="Tokens by hour" bars={bars} height={110} /></div>}
       {sharing && (
         <ShareDialog
-          payload={{ type: 'analytics', title: `${data.label} — snapshot`, data: {
-            label: data.label, totalIssued: data.totalIssued, waitingCount: data.waitingCount,
+          onClose={close}
+          payload={{ type: 'analytics', title: `${label} snapshot`, data: {
+            label, totalIssued: data.totalIssued, waitingCount: data.waitingCount,
             nowServing: data.nowServing, avgWaitSeconds: data.avgWaitSeconds, estimatedWaitSeconds: data.estimatedWaitSeconds,
           } }}
-          onClose={() => setSharing(false)}
         />
       )}
-      <div className="grid grid-cols-3 gap-px bg-rule mb-5">
-        <div className="bg-paper p-4 text-center"><div className="font-display text-2xl num">{data.totalIssued}</div><div className="label text-[10px] mt-1">Total issued</div></div>
-        <div className="bg-paper p-4 text-center"><div className="font-display text-2xl num">{data.waitingCount}</div><div className="label text-[10px] mt-1">Waiting now</div></div>
-        <div className="bg-paper p-4 text-center"><div className="font-display text-2xl num">{Math.round((data.avgWaitSeconds || 0) / 60)}m</div><div className="label text-[10px] mt-1">Avg wait</div></div>
-      </div>
-      {hours.length > 0 ? (
-        <div className="border border-rule bg-cream p-4">
-          <div className="label mb-3">Peak hours</div>
-          <div className="flex items-end gap-1 h-28">
-            {hours.map(({ h, n }) => (
-              <div key={h} className="flex-1 flex flex-col items-center justify-end" title={`${fmt12(h)}: ${n}`}>
-                <div className="w-full bg-accent/70" style={{ height: `${(n / max) * 100}%` }} />
-                <span className="text-[9px] text-graphite mt-1">{fmt12(h)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-graphite">No activity recorded for this queue yet.</p>
-      )}
-    </div>
+    </section>
   );
 }
 
 function StaffAssignment({ queue }) {
+  const { labelOf } = useQueues();
   const [staff, setStaff] = useState([]);
-  const [assignUser, setAssignUser] = useState('');
+  const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(null);
+  const [error, setError] = useState(null);
 
-  const load = useCallback(async () => {
-    try { setStaff(await apiListStaff()); } catch { /* non-fatal */ }
-  }, []);
+  const load = useCallback(() => apiListStaff().then(setStaff).catch(() => setError('The staff list could not be loaded.')), []);
   useEffect(() => { load(); }, [load]);
 
   const assigned = staff.filter(m => m.service === queue.key);
-  const others = staff.filter(m => m.service !== queue.key);
-
-  const assign = async (username) => {
-    if (!username) return;
-    setBusy(true); setErr(null);
-    try { await apiAssignStaffQueue(username, queue.key); setAssignUser(''); await load(); }
-    catch (e) { setErr(e.response?.data?.error || 'Could not assign staff.'); }
+  const assign = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try { await apiAssignStaffQueue(picked, queue.key); setPicked(''); await load(); }
+    catch (err) { setError(apiError(err, 'The staff member could not be assigned.')); }
     finally { setBusy(false); }
   };
 
   return (
-    <div className="mt-10">
-      <h2 className="font-display text-2xl tracking-tightest mb-1">Assigned staff</h2>
-      <p className="text-sm text-graphite mb-4">Operators who serve this queue. A staff member serves one queue at a time.</p>
-
-      <div className="border border-rule bg-cream divide-y divide-rule">
-        {assigned.length === 0 ? (
-          <div className="px-4 py-4 text-sm text-graphite">No staff assigned to this queue yet.</div>
-        ) : assigned.map(m => (
-          <div key={m.username} className="px-4 py-3 flex items-center justify-between text-sm">
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${m.online ? 'bg-success' : 'bg-rule'}`} />
+    <section className="panel panel-pad">
+      <h2 className="section-title">Staff at this counter</h2>
+      {assigned.length === 0 ? <p className="mt-2 text-sm text-graphite">Nobody yet.</p> : (
+        <ul className="mt-2 rows">
+          {assigned.map(m => (
+            <li key={m.username} className="py-2.5 flex items-center justify-between gap-3">
               <span className="font-medium">{m.displayName || m.username}</span>
-              <span className="text-graphite text-xs">@{m.username}</span>
-            </div>
-            <span className="text-xs text-graphite">{m.online ? 'Online' : 'Offline'}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Assign another staff member to this queue */}
-      <div className="mt-3 flex gap-2">
-        <select
-          value={assignUser}
-          onChange={e => setAssignUser(e.target.value)}
-          className="flex-1 border border-rule bg-paper px-3 py-2 text-sm focus:outline-none focus:border-ink"
-        >
-          <option value="">Assign another staff member…</option>
-          {others.map(m => (
-            <option key={m.username} value={m.username}>
-              {(m.displayName || m.username)} — currently: {m.service || 'unassigned'}
-            </option>
+              <Chip tone={m.online ? 'success' : ''}>{m.online ? 'Online' : 'Offline'}</Chip>
+            </li>
           ))}
-        </select>
-        <button onClick={() => assign(assignUser)} disabled={busy || !assignUser} className="btn-primary text-sm px-4 disabled:opacity-40">
-          {busy ? 'Assigning…' : 'Assign'}
-        </button>
-      </div>
-      {err && <p className="mt-2 text-sm text-accent">{err}</p>}
-    </div>
+        </ul>
+      )}
+      <form onSubmit={assign} className="mt-4 flex items-end gap-2">
+        <Field label="Move someone here" className="flex-1 min-w-0">
+          <select value={picked} onChange={e => setPicked(e.target.value)} className="field">
+            <option value="">Choose a person</option>
+            {staff.filter(m => m.service !== queue.key).map(m => (
+              <option key={m.username} value={m.username}>{m.displayName || m.username}, now at {m.service ? labelOf(m.service) : 'no counter'}</option>
+            ))}
+          </select>
+        </Field>
+        <button disabled={busy || !picked} className="btn-secondary">{busy ? 'Moving…' : 'Move'}</button>
+      </form>
+      {error && <Notice tone="error" className="mt-3">{error}</Notice>}
+    </section>
   );
-}
-
-function fmtWait(seconds) {
-  if (!seconds || seconds <= 0) return '—';
-  const m = Math.round(seconds / 60);
-  return m < 60 ? `~${m}m` : `~${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
 export default function AdminQueueEdit() {
   const { user } = useAuth();
+  const signedIn = Boolean(user);
   const { id } = useParams();
   const navigate = useNavigate();
   const [queue, setQueue] = useState(null);
@@ -145,146 +109,88 @@ export default function AdminQueueEdit() {
 
   const load = useCallback(async () => {
     try { setQueue(await apiGetQueue(id)); }
-    catch (e) { setError(e.response?.data?.error || 'Queue not found.'); }
+    catch (e) { setError(apiError(e, 'This queue could not be loaded.')); }
     finally { setLoading(false); }
   }, [id]);
 
   useEffect(() => {
+    if (!signedIn) return undefined;
     load();
-    const t = setInterval(load, 10000);
+    const t = setInterval(load, 10_000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [signedIn, load]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
+  if (loading) return <Loading>Loading queue</Loading>;
+  if (!queue) {
+    return (
+      <Page width="form" className="!mx-0">
+        <PageHeader title="Queue not found" />
+        <Notice tone="error">{error}</Notice>
+        <Link to="/admin/queues" className="btn-secondary mt-4">All queues</Link>
+      </Page>
+    );
+  }
 
-  const act = async (fn, after) => {
+  const act = async (fn, after = load) => {
     setBusy(true);
     setError(null);
-    try { const r = await fn(); after?.(r); return true; }
-    catch (e) { setError(e.response?.data?.error || 'Action failed.'); return false; }
+    setSaved(false);
+    try { await fn(); refreshAppConfig(true); await after(); }
+    catch (e) { setError(apiError(e, 'That change could not be saved.')); }
     finally { setBusy(false); }
   };
 
-  const handleSave = async (form) => {
-    const ok = await act(() => apiUpdateQueue(id, formToPayload(form)), () => { setSaved(true); setTimeout(() => setSaved(false), 1800); load(); });
-    return ok;
+  const remove = () => {
+    if (window.confirm(`Delete ${queue.label} for good? This cannot be undone.`)) act(() => apiDeleteQueue(id), () => navigate('/admin/queues'));
   };
-
-  const handleDelete = async () => {
-    if (!window.confirm(`Delete "${queue.label}" permanently? Queues with active tokens are protected — archive instead.`)) return;
-    const ok = await act(() => apiDeleteQueue(id));
-    if (ok) navigate('/admin/queues');
-  };
-
-  if (loading) return <div className="max-w-2xl mx-auto px-6 py-20 text-center text-graphite animate-pulse">Loading queue…</div>;
-  if (!queue) return (
-    <div className="max-w-2xl mx-auto px-6 py-20 text-center">
-      <div className="text-warn text-sm mb-4">{error || 'Queue not found.'}</div>
-      <Link to="/admin/queues" className="btn-secondary text-sm">← Back to Queues</Link>
-    </div>
-  );
-
-  const statusBadge = queue.archived
-    ? { text: 'Archived', cls: 'border-rule text-ash bg-cream' }
-    : queue.enabled
-      ? { text: 'Active', cls: 'border-success/40 text-success bg-success/5' }
-      : { text: 'Disabled', cls: 'border-warn/40 text-warn bg-warn/5' };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-      <div className="label mb-3">
-        <Link to="/admin/queues" className="hover:text-ink">Queues</Link> · Manage
-      </div>
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="font-display text-5xl tracking-tightest leading-none">{queue.label}</h1>
-          <div className="mt-2 flex items-center gap-2 flex-wrap">
-            <span className={`text-xs px-2 py-0.5 border ${statusBadge.cls}`}>{statusBadge.text}</span>
-            {queue.atCapacity && <span className="text-xs px-2 py-0.5 border border-accent/40 text-accent bg-accent/5">At capacity</span>}
-            <span className="text-xs text-graphite font-mono">key: {queue.key}{queue.prefix ? ` · ${queue.prefix}` : ''}</span>
-          </div>
-        </div>
-        <Link to="/admin/queues" className="btn-secondary text-sm">← All queues</Link>
+    <Page>
+      <PageHeader title={queue.label} sub={<span className="flex items-center gap-2"><QueueStatusChips queue={queue} /><Link to="/admin/queues" className="link">All queues</Link></span>}>
+        {!queue.archived && <button onClick={() => act(() => apiSetQueueEnabled(id, !queue.enabled))} disabled={busy} className="btn-secondary">{queue.enabled ? 'Disable' : 'Enable'}</button>}
+      </PageHeader>
+      {error && <Notice tone="error" className="mb-4">{error}</Notice>}
+      {saved && <Notice tone="success" className="mb-4">Changes saved.</Notice>}
+
+      <div className="panel stats grid-cols-3 mb-4">
+        <div><Stat label="Waiting" value={queue.waitingCount ?? 0} /></div>
+        <div><Stat label="Now serving" value={queueCode(queue, queue.nowServing)} accent={queue.nowServing != null} /></div>
+        <div><Stat label="Expected wait" value={queue.waitingCount ? formatMinutes(queue.estimatedWaitSeconds) : 'No wait'} /></div>
       </div>
 
-      {/* Live stats */}
-      <div className="mt-8 grid grid-cols-3 gap-px bg-rule">
-        <div className="bg-paper p-5 text-center">
-          <div className="font-display text-3xl num">{queue.waitingCount ?? 0}</div>
-          <div className="label text-[10px] mt-1">Waiting</div>
-        </div>
-        <div className="bg-paper p-5 text-center">
-          <div className="font-display text-3xl num text-accent">{queue.nowServing != null ? String(queue.nowServing).padStart(2, '0') : '—'}</div>
-          <div className="label text-[10px] mt-1">Now serving</div>
-        </div>
-        <div className="bg-paper p-5 text-center">
-          <div className="font-display text-3xl num">{fmtWait(queue.estimatedWaitSeconds)}</div>
-          <div className="label text-[10px] mt-1">Est. wait</div>
-        </div>
-      </div>
-
-      {/* Quick actions */}
-      {!queue.archived && (
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button onClick={() => act(() => apiSetQueueEnabled(id, !queue.enabled), load)} disabled={busy} className="btn-secondary text-sm disabled:opacity-40">
-            {queue.enabled ? 'Disable queue' : 'Enable queue'}
-          </button>
-          <button onClick={() => act(() => apiArchiveQueue(id), load)} disabled={busy} className="btn-secondary text-sm disabled:opacity-40">
-            Archive
-          </button>
-        </div>
-      )}
-
-      {/* Edit form */}
-      {!queue.archived && (
-        <div className="mt-10">
-          <h2 className="font-display text-2xl tracking-tightest mb-1">Settings</h2>
-          {saved && <p className="text-success text-sm mb-3">Saved.</p>}
-          <div className="mt-4 border border-rule bg-cream p-6">
-            <QueueForm
-              initial={{
-                label: queue.label,
-                prefix: queue.prefix || '',
-                capacity: queue.capacity ?? '',
-                avgServiceSeconds: queue.avgServiceSeconds ?? '',
-                open: queue.workingHours?.open || '',
-                close: queue.workingHours?.close || '',
-              }}
-              onSubmit={handleSave}
-              onCancel={() => navigate('/admin/queues')}
-              busy={busy}
-              submitLabel="Save changes"
-              error={error}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Per-queue analytics */}
-      <QueueAnalytics queueId={id} />
-
-      {/* Assigned staff */}
-      {!queue.archived && <StaffAssignment queue={queue} />}
-
-      {/* Danger zone */}
-      <div className="mt-12 border border-accent/40 bg-accent/5 p-6">
-        <h2 className="font-display text-xl text-accent-deep">Danger zone</h2>
-        <p className="text-sm text-graphite mt-2">
-          Deleting a queue is permanent. Queues that still have waiting or in-service tokens are protected —
-          archive them instead, which hides the queue while preserving history.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-3">
+      <div className="grid xl:grid-cols-[1.3fr_1fr] gap-4 items-start">
+        <div className="space-y-4 min-w-0">
           {!queue.archived && (
-            <button onClick={() => act(() => apiArchiveQueue(id), load)} disabled={busy} className="btn-secondary text-sm disabled:opacity-40">
-              Archive instead
-            </button>
+            <section className="panel panel-pad">
+              <h2 className="section-title mb-4">Settings</h2>
+              <QueueForm
+                key={id}
+                initial={{
+                  label: queue.label, prefix: queue.prefix || '', capacity: queue.capacity ?? '', avgServiceSeconds: queue.avgServiceSeconds ?? '',
+                  open: queue.workingHours?.open || '', close: queue.workingHours?.close || '',
+                }}
+                onSubmit={form => act(() => apiUpdateQueue(id, formToPayload(form)), async () => { setSaved(true); await load(); })}
+                onCancel={() => navigate('/admin/queues')} busy={busy} submitLabel="Save changes"
+              />
+            </section>
           )}
-          <button onClick={handleDelete} disabled={busy} className="btn-danger text-sm disabled:opacity-40">
-            {busy ? 'Working…' : 'Delete this queue'}
-          </button>
+          <History queueId={id} label={queue.label} />
         </div>
-        {error && <p className="mt-3 text-sm text-accent">{error}</p>}
+        <div className="space-y-4">
+          {!queue.archived && <StaffAssignment queue={queue} />}
+          <section className="panel panel-pad">
+            <h2 className="section-title">{queue.archived ? 'Delete' : 'Archive or delete'}</h2>
+            <p className="mt-1.5 text-sm text-graphite">
+              {!queue.archived && 'Archiving hides the queue and keeps its history. '}Deleting removes it for good, and is only possible once nobody is waiting or being served.
+            </p>
+            <div className="mt-4 flex gap-2">
+              {!queue.archived && <button onClick={() => act(() => apiArchiveQueue(id))} disabled={busy} className="btn-secondary">Archive</button>}
+              <button onClick={remove} disabled={busy} className="btn-danger">Delete</button>
+            </div>
+          </section>
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }
