@@ -1,35 +1,11 @@
 const { refs } = require('../config/firebase');
 const queueService = require('./queue.service');
 const analytics = require('./analytics.service');
+const { localDate, localTime } = require('../utils/localTime');
 
 const INTERVAL_MS = 60 * 1000;
 const WINDOW_MINUTES = 5;
 let timer = null;
-
-function getCurrentMinutesSinceMidnight() {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Karachi',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(new Date());
-    const hour = parseInt(parts.find(p => p.type === 'hour').value, 10);
-    const minute = parseInt(parts.find(p => p.type === 'minute').value, 10);
-    return hour * 60 + minute;
-  } catch {
-    const now = new Date();
-    return now.getUTCHours() * 60 + now.getUTCMinutes();
-  }
-}
-
-function getCurrentDateStr() {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
 
 function timeSlotToMinutes(hhmm) {
   const [hh, mm] = hhmm.split(':').map(Number);
@@ -40,8 +16,8 @@ async function mergeTick() {
   try {
     const snap = await refs.appointments().once('value');
     const all = snap.val() || {};
-    const today = getCurrentDateStr();
-    const nowMinutes = getCurrentMinutesSinceMidnight();
+    const today = localDate();
+    const nowMinutes = timeSlotToMinutes(localTime());
 
     const candidates = Object.values(all).filter(appt => {
       if (appt.status !== 'confirmed') return false;
@@ -57,6 +33,7 @@ async function mergeTick() {
         const token = await queueService.issueToken({
           service: appt.service || 'general',
           priority: 'priority',
+          patientName: appt.name || null,
         });
         await refs.appointment(appt.id).update({ tokenId: token.id, mergedAt: Date.now() });
         analytics.logEvent({
@@ -88,4 +65,4 @@ function stopAppointmentMerge() {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-module.exports = { startAppointmentMerge, stopAppointmentMerge };
+module.exports = { startAppointmentMerge, stopAppointmentMerge, mergeTick };

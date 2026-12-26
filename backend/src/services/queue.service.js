@@ -66,6 +66,17 @@ async function resumeService(service) {
     .catch(err => console.error('[analytics]', err.message));
 }
 
+/**
+ * True when an admin has defined this counter as a custom queue and then
+ * disabled or archived it. Built-in industry services have no definition and
+ * are always open.
+ */
+async function isServiceClosed(service) {
+  const snap = await refs.queues().once('value');
+  const defs = Object.values(snap.val() || {}).filter(q => q.key === service);
+  return defs.length > 0 && !defs.some(q => !q.archived && q.enabled !== false);
+}
+
 async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null } = {}) {
   const stateSnap = await refs.queueState().once('value');
   const state = stateSnap.val();
@@ -85,6 +96,10 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
         { statusCode: 423 }
       );
     }
+  }
+
+  if (await isServiceClosed(service)) {
+    throw Object.assign(new Error('This counter is closed right now. Please choose another one.'), { statusCode: 423 });
   }
 
   const parsedGroupSize = parseInt(groupSize, 10);
@@ -150,14 +165,14 @@ async function getTokenStatus(tokenId) {
   const all = tokensSnap.val() || {};
   const ahead = Object.values(all).filter(
     t => t.status === TOKEN_STATUS.WAITING && t.service === token.service &&
-         (t.number < token.number || (isPriorityTier(t) && !isPriorityTier(token)))
+         sortByPriorityThenNumber(t, token) < 0
   ).length;
 
   const stateSnap = await refs.queueState().once('value');
   const state = stateSnap.val();
 
   const analyticsData = await analytics.getTrafficStats();
-  const dynamicWaitSeconds = analyticsData.avgWaitSeconds || config.queue.avgServiceTimeSeconds;
+  const dynamicWaitSeconds = analyticsData.avgServiceSeconds || config.queue.avgServiceTimeSeconds;
 
   return {
     ...token,
@@ -399,6 +414,10 @@ async function referToken(tokenId, { toService, reason = null, byStaff = null } 
   }
   if (token.service === target) {
     throw Object.assign(new Error('Token is already at that counter.'), { statusCode: 400 });
+  }
+
+  if (await isServiceClosed(target)) {
+    throw Object.assign(new Error('That counter is closed right now.'), { statusCode: 400 });
   }
 
   const now = Date.now();

@@ -2,10 +2,17 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const { refs } = require('../config/firebase');
+const { isSafeKey, parseUsername, parsePassword } = require('../utils/account');
 
 const BCRYPT_ROUNDS = 10;
 
-async function createStaff({ username, password, service, displayName, pin }) {
+async function createStaff({ username: rawUsername, password, service: rawService, displayName, pin: rawPin }) {
+  const username = parseUsername(rawUsername);
+  parsePassword(password);
+  const service = String(rawService || '').trim();
+  if (!service) throw Object.assign(new Error('Please choose a service for this staff member.'), { statusCode: 400 });
+  const pin = rawPin ? String(rawPin) : null;
+
   const snap = await refs.staffMember(username).once('value');
   if (snap.exists()) {
     const err = new Error('Staff account already exists.');
@@ -15,13 +22,18 @@ async function createStaff({ username, password, service, displayName, pin }) {
   if (pin && (!/^\d{4,6}$/.test(pin))) {
     throw Object.assign(new Error('PIN must be 4–6 digits.'), { statusCode: 400 });
   }
+  // PIN sign-in has no username, so two people sharing a PIN would both be
+  // signed in as whichever account is found first.
+  if (pin && await findByPin(pin)) {
+    throw Object.assign(new Error('That PIN is already in use. Please choose a different one.'), { statusCode: 409 });
+  }
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
   const pinHash = pin ? await bcrypt.hash(pin, BCRYPT_ROUNDS) : null;
   const record = {
     username,
     passwordHash,
     pinHash,
-    displayName: displayName || username,
+    displayName: String(displayName || '').trim().slice(0, 50) || username,
     service,
     role: 'staff',
     createdAt: Date.now(),
@@ -30,34 +42,40 @@ async function createStaff({ username, password, service, displayName, pin }) {
   return { username, displayName: record.displayName, service, role: 'staff', createdAt: record.createdAt, hasPin: !!pin };
 }
 
-async function loginByPin(pin) {
-  if (!pin || !/^\d{4,6}$/.test(pin)) {
-    throw Object.assign(new Error('Invalid PIN format.'), { statusCode: 400 });
-  }
+async function findByPin(pin) {
   const snap = await refs.staff().once('value');
-  const all = Object.values(snap.val() || {});
-  // Check every account that has a pinHash — first match wins.
-  for (const account of all) {
-    if (!account.pinHash) continue;
-    const ok = await bcrypt.compare(pin, account.pinHash);
-    if (ok) {
-      const token = jwt.sign(
-        { sub: account.username, role: 'staff', service: account.service, displayName: account.displayName },
-        config.jwt.secret,
-        { expiresIn: '12h' }
-      );
-      return {
-        token,
-        user: { username: account.username, role: 'staff', service: account.service, displayName: account.displayName },
-      };
-    }
+  for (const account of Object.values(snap.val() || {})) {
+    if (account.pinHash && await bcrypt.compare(pin, account.pinHash)) return account;
   }
-  throw Object.assign(new Error('Invalid PIN.'), { statusCode: 401 });
+  return null;
 }
 
-async function loginStaff(username, password) {
-  const snap = await refs.staffMember(username).once('value');
-  const account = snap.val();
+async function loginByPin(rawPin) {
+  const pin = String(rawPin || '');
+  if (!/^\d{4,6}$/.test(pin)) {
+    throw Object.assign(new Error('Invalid PIN format.'), { statusCode: 400 });
+  }
+  const account = await findByPin(pin);
+  if (!account) throw Object.assign(new Error('Invalid PIN.'), { statusCode: 401 });
+
+  const token = jwt.sign(
+    { sub: account.username, role: 'staff', service: account.service, displayName: account.displayName },
+    config.jwt.secret,
+    { expiresIn: '12h' }
+  );
+  return {
+    token,
+    user: { username: account.username, role: 'staff', service: account.service, displayName: account.displayName },
+  };
+}
+
+async function loginStaff(rawUsername, rawPassword) {
+  const username = String(rawUsername || '').trim();
+  const password = String(rawPassword || '');
+  if (!username || !password) {
+    throw Object.assign(new Error('Username and password are required.'), { statusCode: 400 });
+  }
+  const account = isSafeKey(username) ? (await refs.staffMember(username).once('value')).val() : null;
 
   // Constant-time compare to prevent user enumeration via timing.
   const dummyHash = '$2a$10$abcdefghijklmnopqrstuuW2j7n5p9LK0L1PZmQDqfyV5bKzN6eLm';
@@ -90,8 +108,9 @@ async function listStaff() {
   ]);
   const all = staffSnap.val() || {};
   const presence = presenceSnap.val() || {};
-  return Object.values(all).map(({ passwordHash, ...rest }) => ({
+  return Object.values(all).map(({ passwordHash, pinHash, ...rest }) => ({
     ...rest,
+    hasPin: !!pinHash,
     online: presence[rest.username]?.online || false,
     lastSeen: presence[rest.username]?.lastSeen || null,
   }));
@@ -113,6 +132,16 @@ async function assignStaffToQueue(username, service) {
   return { username, service: svc };
 }
 
+/**
+ * The counter this person works at right now. Sign-in tokens carry the service
+ * from the moment of login, so a reassignment would otherwise be ignored until
+ * the next sign-in. Returns null when the account has been removed.
+ */
+async function getCurrentService(username) {
+  const account = (await refs.staffMember(username).once('value')).val();
+  return account ? account.service || null : null;
+}
+
 async function getStaffProfile(username) {
   const snap = await refs.staffMember(username).once('value');
   const a = snap.val();
@@ -131,11 +160,12 @@ async function changeStaffPassword(username, currentPassword, newPassword) {
   const snap = await refs.staffMember(username).once('value');
   const account = snap.val();
   if (!account) throw Object.assign(new Error('Account not found.'), { statusCode: 404 });
-  const ok = await bcrypt.compare(currentPassword, account.passwordHash);
-  if (!ok) throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 401 });
-  if (newPassword.length < 8) throw Object.assign(new Error('New password must be at least 8 characters.'), { statusCode: 400 });
+  // 400, not 401: the session is still valid, only the form input is wrong.
+  const ok = await bcrypt.compare(String(currentPassword || ''), account.passwordHash);
+  if (!ok) throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 400 });
+  parsePassword(newPassword, 'New password');
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
   await refs.staffMember(username).update({ passwordHash });
 }
 
-module.exports = { createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue };
+module.exports = { createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, getCurrentService };

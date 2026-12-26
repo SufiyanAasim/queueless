@@ -16,6 +16,7 @@ router.post('/login',     loginLimiter, asyncHandler(controller.login));
 router.post('/login/pin', loginLimiter, asyncHandler(controller.loginPin));
 router.get('/queue',      requireStaff, asyncHandler(controller.getQueue));
 router.post('/queue/call-next',           requireStaff, asyncHandler(controller.callNext));
+router.post('/queue/skip/:tokenId',       requireStaff, asyncHandler(controller.skipToken));
 router.put('/queue/tokens/:tokenId/note', requireStaff, asyncHandler(controller.setTokenNote));
 router.post('/queue/refer/:tokenId',      requireStaff, asyncHandler(controller.referToken));
 router.get('/profile',                    requireStaff, asyncHandler(controller.getProfile));

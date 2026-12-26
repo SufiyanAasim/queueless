@@ -1,37 +1,11 @@
 const { refs } = require('../config/firebase');
 const queueService = require('./queue.service');
+const autoModeService = require('./autoMode.service');
+const { localDate, localTime } = require('../utils/localTime');
 
 const INTERVAL_MS = 60 * 1000;
 let timer = null;
 let lastAutoResetDate = null;
-
-function getCurrentHHMM() {
-  try {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Karachi',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(now);
-    const hour = parts.find(p => p.type === 'hour').value;
-    const minute = parts.find(p => p.type === 'minute').value;
-    return `${hour}:${minute}`;
-  } catch {
-    const now = new Date();
-    const hh = String(now.getUTCHours()).padStart(2, '0');
-    const mm = String(now.getUTCMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
-  }
-}
-
-function getCurrentDateStr() {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
 
 async function tick() {
   try {
@@ -40,12 +14,15 @@ async function tick() {
     const autoResetTime = cfg.autoResetTime;
     if (!autoResetTime) return;
 
-    const currentTime = getCurrentHHMM();
-    const today = getCurrentDateStr();
+    const currentTime = localTime();
+    const today = localDate();
 
     if (currentTime === autoResetTime && lastAutoResetDate !== today) {
       console.log(`[scheduler] Auto-reset triggered at ${currentTime} on ${today}.`);
       lastAutoResetDate = today;
+      // Same order as a manual reset, so auto mode does not keep calling
+      // tokens from the new day's queue while the dashboard shows it as off.
+      await autoModeService.stopAutoMode();
       await queueService.resetQueue();
       console.log('[scheduler] Auto-reset completed.');
     }
@@ -65,4 +42,4 @@ function stopScheduler() {
   if (timer) { clearInterval(timer); timer = null; }
 }
 
-module.exports = { startScheduler, stopScheduler };
+module.exports = { startScheduler, stopScheduler, tick };

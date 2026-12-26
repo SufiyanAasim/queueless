@@ -3,12 +3,14 @@ const { refs } = require('../config/firebase');
 async function submitFeedback(req, res) {
   const { tokenId, rating, comment } = req.body;
 
-  if (!tokenId) return res.status(400).json({ error: 'tokenId is required.' });
+  if (typeof tokenId !== 'string' || !/^[0-9a-f-]{36}$/i.test(tokenId)) {
+    return res.status(400).json({ error: 'A valid tokenId is required.' });
+  }
   const r = Number(rating);
   if (!Number.isInteger(r) || r < 1 || r > 5) {
     return res.status(400).json({ error: 'Rating must be an integer between 1 and 5.' });
   }
-  if (comment && comment.length > 500) {
+  if (comment && (typeof comment !== 'string' || comment.length > 500)) {
     return res.status(400).json({ error: 'Comment must be 500 characters or fewer.' });
   }
 
