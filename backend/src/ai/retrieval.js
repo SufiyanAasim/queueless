@@ -13,7 +13,7 @@ async function retrieveContext() {
   const [stats, predictions, overview, staff] = await Promise.all([
     analytics.getTrafficStats().catch(() => ({})),
     prediction.getPredictions().catch(() => ({})),
-    queueAdmin.getQueuesOverview().catch(() => []),
+    queueAdmin.getWorkload().catch(() => []),
     analytics.getStaffMetrics().catch(() => []),
   ]);
 
@@ -25,6 +25,7 @@ async function retrieveContext() {
       totalExpired: stats.totalExpired || 0,
       totalReferred: stats.totalReferred || 0,
       avgWaitSeconds: Math.round(stats.avgWaitSeconds || 0),
+      avgServiceSeconds: stats.avgServiceSeconds || null,
       dropOffRate: stats.dropOffRate || 0,
     },
     peakHours: stats.peakHours || {},
@@ -34,7 +35,7 @@ async function retrieveContext() {
       waitingCount: q.waitingCount,
       nowServing: q.nowServing,
       estimatedWaitSeconds: q.estimatedWaitSeconds,
-      avgServiceSeconds: q.avgServiceSeconds,
+      avgServiceSeconds: q.avgServiceSeconds || stats.avgServiceSeconds || null,
       atCapacity: q.atCapacity,
       enabled: q.enabled,
     })),

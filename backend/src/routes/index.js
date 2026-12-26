@@ -1,5 +1,4 @@
 const router = require('express').Router();
-const crypto = require('crypto');
 const asyncHandler = require('../utils/asyncHandler');
 const { refs } = require('../config/firebase');
 
@@ -24,11 +23,8 @@ router.get('/config', asyncHandler(async (req, res) => {
     analyticsService.getTrafficStats().catch(() => ({})),
   ]);
   const cfg = snap.val() || { industry: 'general', orgName: 'QueueLess' };
-  // Live average service time (observed waits when available, configured
-  // default otherwise) so customer-facing wait previews are never static.
-  const avgServiceSeconds = Math.round(
-    (stats.avgWaitSeconds > 0 ? stats.avgWaitSeconds : config.queue.avgServiceTimeSeconds) || 180
-  );
+  // Typical length of one visit, so wait previews follow the real pace.
+  const avgServiceSeconds = stats.avgServiceSeconds || config.queue.avgServiceTimeSeconds;
   // Custom queues (admin-defined) take precedence over the static industry
   // profile on the frontend; empty array means "fall back to industry defaults".
   res.json({ ...cfg, queues: activeQueues, avgServiceSeconds });
@@ -42,27 +38,7 @@ router.get('/announcement', asyncHandler(async (req, res) => {
 
 // Public: book appointment
 router.post('/appointments', asyncHandler(async (req, res) => {
-  const { name, service, date, timeSlot, phone, email } = req.body;
-  if (!name?.trim() || !service || !date || !timeSlot) {
-    return res.status(400).json({ error: 'name, service, date, and timeSlot are required.' });
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return res.status(400).json({ error: 'date must be in YYYY-MM-DD format.' });
-  }
-  if (!/^\d{2}:\d{2}$/.test(timeSlot)) {
-    return res.status(400).json({ error: 'timeSlot must be in HH:MM format.' });
-  }
-  const id = crypto.randomUUID();
-  const record = {
-    id, name: name.trim(), service, date, timeSlot,
-    phone: phone?.trim() || null,
-    email: email?.trim() || null,
-    bookedAt: Date.now(),
-    status: 'pending',
-    note: null,
-  };
-  await refs.appointment(id).set(record);
-  res.status(201).json(record);
+  res.status(201).json(await require('../services/appointment.service').book(req.body));
 }));
 
 router.get('/health', (req, res) => {

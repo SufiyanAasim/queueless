@@ -10,6 +10,9 @@ function errorHandler(err, req, res, next) {
   }
 
   const payload = { error: err.message || 'Internal server error.' };
+  // Domain codes (e.g. PRIORITY_BLOCKING) let the client react to a specific
+  // case. Only sent for expected errors, never for driver or system failures.
+  if (err.code && err.statusCode && status < 500) payload.code = err.code;
   if (!config.isProduction && status >= 500) payload.stack = err.stack;
   res.status(status).json(payload);
 }

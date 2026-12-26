@@ -7,6 +7,7 @@ const analyticsService = require('../services/analytics.service');
 const predictionService = require('../services/prediction.service');
 const auditService = require('../services/audit.service');
 const authService = require('../services/auth.service');
+const { parseUsername, parsePassword } = require('../utils/account');
 const { refs } = require('../config/firebase');
 const path = require('path');
 const config = require('../config/env');
@@ -14,12 +15,12 @@ const config = require('../config/env');
 const BCRYPT_ROUNDS = 10;
 
 async function callNext(req, res) {
-  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || null);
+  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || req.user.sub);
   res.json(result);
 }
 
 async function callNextPriority(req, res) {
-  const result = await queueService.callNextPriorityToken(req.body.staffUsername || null);
+  const result = await queueService.callNextPriorityToken(req.body.staffUsername || req.user.sub);
   res.json(result);
 }
 
@@ -68,6 +69,14 @@ async function getAnalytics(req, res) {
 }
 
 async function exportAnalyticsCsv(req, res) {
+  // With the Mongo sink the full history lives there; the local file on a
+  // hosted server is wiped on every deploy.
+  if (config.analytics.sink === 'mongo') {
+    const csv = await analyticsService.exportEventsCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="queue_events.csv"');
+    return res.send(csv);
+  }
   const filepath = path.resolve(__dirname, '..', '..', config.analytics.csvPath);
   res.download(filepath, 'queue_events.csv', err => {
     if (err && !res.headersSent) res.status(404).json({ error: 'CSV file not found yet.' });
@@ -109,7 +118,7 @@ async function getAppConfig(req, res) {
 }
 
 const VALID_INDUSTRIES = ['general', 'bank', 'medical', 'restaurant'];
-const HH_MM_REGEX = /^\d{2}:\d{2}$/;
+const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function updateAppConfig(req, res) {
   const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime } = req.body;
@@ -131,7 +140,7 @@ async function updateAppConfig(req, res) {
   const updates = {
     industry: industry ?? undefined,
     orgName: orgName ?? undefined,
-    location: location ?? null,
+    location: location !== undefined ? (location ?? null) : undefined,
     slaMinutes: slaMinutes !== undefined ? (slaMinutes === null ? null : parseInt(slaMinutes, 10)) : undefined,
     displayMessage: displayMessage !== undefined ? (displayMessage?.trim() || null) : undefined,
     autoResetTime: autoResetTime !== undefined ? (autoResetTime ?? null) : undefined,
@@ -192,7 +201,7 @@ async function queueAnalytics(req, res) {
     estimatedWaitSeconds: queue.estimatedWaitSeconds,
     totalIssued: stats.serviceDistribution?.[queue.key] || 0,
     peakHours: stats.peakHoursByService?.[queue.key] || {},
-    avgWaitSeconds: Math.round(stats.avgWaitSeconds || 0),
+    avgWaitSeconds: stats.avgWaitByService?.[queue.key] ?? null,
   });
 }
 
@@ -337,12 +346,8 @@ async function listAdmins(req, res) {
 
 async function createAdmin(req, res) {
   const { username, password, displayName, role } = req.body;
-  if (!username?.trim() || !password) {
-    throw Object.assign(new Error('username and password are required.'), { statusCode: 400 });
-  }
-  if (password.length < 8) {
-    throw Object.assign(new Error('Password must be at least 8 characters.'), { statusCode: 400 });
-  }
+  const uname = parseUsername(username);
+  parsePassword(password);
   const desiredRole = role || 'admin';
   if (!['admin', 'manager'].includes(desiredRole)) {
     throw Object.assign(new Error('Role must be "admin" or "manager".'), { statusCode: 400 });
@@ -354,7 +359,6 @@ async function createAdmin(req, res) {
     throw Object.assign(new Error('Maximum of 10 admin accounts allowed.'), { statusCode: 400 });
   }
 
-  const uname = username.trim();
   if (existing[uname]) {
     throw Object.assign(new Error(`Admin "${uname}" already exists.`), { statusCode: 409 });
   }

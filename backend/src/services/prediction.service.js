@@ -21,6 +21,7 @@ const path = require('path');
 const analytics = require('./analytics.service');
 const queueAdmin = require('./queueAdmin.service');
 const config = require('../config/env');
+const { localHour } = require('../utils/localTime');
 
 // ---- Trained-model artefact loader (exported by analytics/models/train_predictor.py) ----
 // Loaded lazily and cached by file mtime so a freshly trained artefact is picked
@@ -67,15 +68,14 @@ function confidenceFromSamples(n) {
 async function getPredictions() {
   const [stats, overview] = await Promise.all([
     analytics.getTrafficStats(),
-    queueAdmin.getQueuesOverview().catch(() => []),
+    queueAdmin.getWorkload().catch(() => []),
   ]);
 
   const model = loadModel();
   const totalSamples = stats.totalIssued || 0;
   const coldStart = totalSamples < MIN_SAMPLES;
-  const observedAvg = stats.avgWaitSeconds > 0 ? stats.avgWaitSeconds : null;
-  const baseAvg = observedAvg || config.queue.avgServiceTimeSeconds;
-  const currentHour = new Date().getHours();
+  const baseAvg = stats.avgServiceSeconds || config.queue.avgServiceTimeSeconds;
+  const currentHour = localHour();
 
   // Trained per-queue service time, if the artefact has it (hour grid preferred).
   const trainedServiceSeconds = (key) => {
@@ -95,9 +95,7 @@ async function getPredictions() {
       ? `trained model (${model.models?.serviceTime || 'model'})`
       : q.avgServiceSeconds
         ? 'configured average service time'
-        : observedAvg
-          ? 'observed historical waits'
-          : 'default service time (cold-start)';
+        : 'typical visit length';
     return {
       key: q.key,
       label: q.label,
@@ -124,7 +122,7 @@ async function getPredictions() {
     congestion.push({
       type: 'high_traffic_forecast',
       horizonHour: nextHour,
-      message: `Higher traffic likely around ${String(nextHour).padStart(2, '0')}:00 — historically ~${Math.round(nextHourVol)} tokens vs ~${Math.round(avgHourVol)} on an average hour.`,
+      message: `A rush is likely around ${nextHour % 12 || 12} ${nextHour < 12 ? 'am' : 'pm'}: usually about ${Math.round(nextHourVol)} tokens, compared with ${Math.round(avgHourVol)} in an average hour.`,
       recommendation: 'Open another counter or add staff before the rush builds.',
       confidence: confidenceFromSamples(totalSamples),
     });
@@ -134,9 +132,9 @@ async function getPredictions() {
   const recommendations = [];
   for (const q of overview) {
     if (q.atCapacity) {
-      recommendations.push({ queue: q.label, action: 'open_counter', reason: `${q.label} is at capacity (${q.waitingCount}/${q.capacity}).` });
+      recommendations.push({ queue: q.label, action: 'open_counter', reason: `${q.label} is at capacity, with ${q.waitingCount} waiting and room for ${q.capacity}.` });
     } else if (q.waitingCount >= BUSY_THRESHOLD) {
-      recommendations.push({ queue: q.label, action: 'add_staff', reason: `${q.label} has ${q.waitingCount} waiting — above the comfortable threshold of ${BUSY_THRESHOLD}.` });
+      recommendations.push({ queue: q.label, action: 'add_staff', reason: `${q.label} has ${q.waitingCount} waiting. ${BUSY_THRESHOLD} or more is a sign it needs another person.` });
     }
   }
   const busy = overview.filter(q => q.waitingCount >= IMBALANCE_BUSY);
@@ -144,7 +142,7 @@ async function getPredictions() {
   if (busy.length && idle.length) {
     recommendations.push({
       action: 'rebalance',
-      reason: `${busy[0].label} is congested (${busy[0].waitingCount} waiting) while ${idle[0].label} is idle — redirect customers or reassign staff.`,
+      reason: `${busy[0].label} has ${busy[0].waitingCount} waiting while ${idle[0].label} is free. Consider moving someone across.`,
     });
   }
 
@@ -156,10 +154,10 @@ async function getPredictions() {
     modelSource: model ? 'trained' : 'heuristic',
     trainedAt: model?.trainedAt || null,
     note: model
-      ? `Using trained models (${model.models?.serviceTime || 'service-time'}, ${model.models?.anomaly || 'anomaly'}) from the analytics pipeline.`
+      ? 'Uses the model trained on your past visits.'
       : coldStart
-        ? 'Limited history so far — predictions use rule-based defaults and will sharpen as more tokens are processed.'
-        : 'Predictions derived from this organisation’s historical queue events (heuristic; train models for sharper forecasts).',
+        ? 'Not much history yet, so this uses standard estimates. It improves as more tokens are served.'
+        : 'Worked out from your past visits.',
     queues,
     congestion,
     recommendations,

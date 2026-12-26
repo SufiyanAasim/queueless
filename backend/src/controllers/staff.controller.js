@@ -19,13 +19,36 @@ async function getQueue(req, res) {
   res.json(data);
 }
 
+/** Current counter for the signed-in person; throws if the account is gone. */
+async function currentService(user) {
+  if (user.role !== 'staff') return user.service || null;
+  const service = await staffService.getCurrentService(user.sub);
+  if (!service) {
+    throw Object.assign(new Error('This staff account is no longer active at any counter.'), { statusCode: 403 });
+  }
+  return service;
+}
+
 async function callNext(req, res) {
-  const service = req.user.service;
+  const service = await currentService(req.user);
   if (!service) {
     return res.status(400).json({ error: 'No service assigned to this account.' });
   }
   const result = await queueService.callNextToken(service, req.user.sub);
   res.json(result);
+}
+
+async function skipToken(req, res) {
+  const { tokenId } = req.params;
+  // Staff may only mark no-shows at their own counter.
+  if (req.user.role === 'staff') {
+    const service = await currentService(req.user);
+    const token = (await refs.token(tokenId).once('value')).val();
+    if (token && token.service !== service) {
+      throw Object.assign(new Error('This token belongs to another counter.'), { statusCode: 403 });
+    }
+  }
+  res.json(await queueService.skipToken(tokenId));
 }
 
 async function getProfile(req, res) {
@@ -64,4 +87,4 @@ async function setTokenNote(req, res) {
   res.json({ message: 'Note saved.' });
 }
 
-module.exports = { login, loginPin, getQueue, callNext, getProfile, updateProfile, changePassword, setTokenNote, referToken };
+module.exports = { login, loginPin, getQueue, callNext, getProfile, updateProfile, changePassword, setTokenNote, referToken, skipToken };

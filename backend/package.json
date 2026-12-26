@@ -33,6 +33,10 @@
     "nodemon": "^3.1.4",
     "supertest": "^7.3.0"
   },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": ["<rootDir>/tests/helpers/testEnv.js"]
+  },
   "overrides": {
     "uuid": "^11.1.1",
     "js-yaml": "^4.1.0",

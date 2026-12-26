@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const { refs } = require('../config/firebase');
 const { ROLES } = require('../config/roles');
+const { isSafeKey, parsePassword } = require('../utils/account');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -30,8 +31,8 @@ async function bootstrapAdmin() {
 }
 
 async function login(username, password) {
-  const snap = await refs.admin(username).once('value');
-  const account = snap.val();
+  // A username that cannot be a database key cannot exist, so treat it as unknown.
+  const account = isSafeKey(username) ? (await refs.admin(username).once('value')).val() : null;
 
   // Run bcrypt.compare against a dummy hash even when the username doesn't exist
   // so response time is constant — prevents user enumeration via timing.
@@ -63,10 +64,11 @@ async function changePassword(username, currentPassword, newPassword) {
   const account = snap.val();
   if (!account) throw Object.assign(new Error('Account not found.'), { statusCode: 404 });
 
-  const ok = await bcrypt.compare(currentPassword, account.passwordHash);
-  if (!ok) throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 401 });
+  // 400, not 401: the session is still valid, only the form input is wrong.
+  const ok = await bcrypt.compare(String(currentPassword || ''), account.passwordHash);
+  if (!ok) throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 400 });
 
-  if (newPassword.length < 8) throw Object.assign(new Error('New password must be at least 8 characters.'), { statusCode: 400 });
+  parsePassword(newPassword, 'New password');
 
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
   await refs.admin(username).update({ passwordHash });

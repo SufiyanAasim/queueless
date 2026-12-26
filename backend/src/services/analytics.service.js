@@ -2,6 +2,7 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const config = require('../config/env');
+const { localDate, localHour } = require('../utils/localTime');
 const { refs } = require('../config/firebase');
 
 let mongoClient = null;
@@ -157,6 +158,14 @@ async function logEvent(event) {
   await Promise.allSettled(writes);
 }
 
+/** Full event history from MongoDB in the same column order as the CSV sink. */
+async function exportEventsCsv() {
+  const col = await getMongoCollection();
+  const events = await col.find({}).sort({ timestamp: 1 }).toArray();
+  const rows = events.map(ev => CSV_COLUMNS.map(c => csvEscape(ev[c])).join(','));
+  return [CSV_COLUMNS.join(','), ...rows].join('\n') + '\n';
+}
+
 const CSV_CACHE = {
   data: null,
   timestamp: 0,
@@ -211,14 +220,16 @@ async function getTrafficStats() {
     const peakHours = {};
     const peakHoursByService = {};
     const serviceDistribution = {};
+    const waits = {};
     let totalIssued = 0;
     let totalExpired = 0;
     let totalReferred = 0;
+    let avgServiceSeconds = config.queue.avgServiceTimeSeconds;
 
     const now = Date.now();
     const dailyTrend = {};
     for (let i = 6; i >= 0; i--) {
-      const key = new Date(now - i * 86400000).toISOString().slice(0, 10);
+      const key = localDate(new Date(now - i * 86400000));
       dailyTrend[key] = 0;
     }
 
@@ -226,6 +237,7 @@ async function getTrafficStats() {
       const fbSnap = await refs.tokens().once('value');
       const fbTokens = Object.values(fbSnap.val() || {});
       totalIssued = fbTokens.length;
+      avgServiceSeconds = typicalServiceSeconds(fbTokens);
 
       for (const token of fbTokens) {
         if (token.status === 'expired') totalExpired++;
@@ -233,8 +245,9 @@ async function getTrafficStats() {
         const ts = token.issuedAt;
         if (!ts) continue;
         const svc = token.service || 'general';
-        const hour = new Date(ts).getHours();
-        const dayKey = new Date(ts).toISOString().slice(0, 10);
+        if (token.calledAt >= ts) (waits[svc] ||= []).push((token.calledAt - ts) / 1000);
+        const hour = localHour(new Date(ts));
+        const dayKey = localDate(new Date(ts));
 
         peakHours[hour] = (peakHours[hour] || 0) + 1;
         if (!peakHoursByService[svc]) peakHoursByService[svc] = {};
@@ -261,8 +274,12 @@ async function getTrafficStats() {
       totalReferred,
       dropOffRate,
       avgWaitSeconds,
+      avgServiceSeconds,
       staffingRecommendation,
       serviceDistribution,
+      avgWaitByService: Object.fromEntries(
+        Object.entries(waits).map(([svc, w]) => [svc, Math.round(w.reduce((a, b) => a + b, 0) / w.length)])
+      ),
       dailyTrend,
     };
     CSV_CACHE.timestamp = Date.now();
@@ -277,11 +294,30 @@ async function getTrafficStats() {
       totalReferred: 0,
       dropOffRate: 0,
       avgWaitSeconds: 0,
+      avgServiceSeconds: config.queue.avgServiceTimeSeconds,
       staffingRecommendation: [],
       serviceDistribution: {},
       dailyTrend: {}
     };
   }
+}
+
+/**
+ * Typical seconds one visit takes at a counter: the median of finished visits,
+ * so a token left open over lunch does not distort it. Falls back to the
+ * configured default until there are enough visits.
+ *
+ * This is not the average wait. Waits already include everyone ahead, so using
+ * them per person makes estimates grow with the length of the line.
+ */
+const MIN_FINISHED_VISITS = 5;
+function typicalServiceSeconds(tokens) {
+  const visits = tokens
+    .filter(t => t.status === 'served' && t.calledAt && t.servedAt > t.calledAt)
+    .map(t => (t.servedAt - t.calledAt) / 1000)
+    .sort((a, b) => a - b);
+  if (visits.length < MIN_FINISHED_VISITS) return config.queue.avgServiceTimeSeconds;
+  return Math.max(30, Math.round(visits[Math.floor(visits.length / 2)]));
 }
 
 async function getStaffMetrics() {
@@ -345,4 +381,4 @@ async function close() {
   mongoTokensCollection = null;
 }
 
-module.exports = { logEvent, close, CSV_COLUMNS, getTrafficStats, getStaffMetrics, upsertTokenRecord };
+module.exports = { logEvent, close, exportEventsCsv, CSV_COLUMNS, getTrafficStats, getStaffMetrics, upsertTokenRecord };

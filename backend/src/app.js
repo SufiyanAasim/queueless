@@ -46,9 +46,22 @@ function buildApp() {
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
+    // Only creating tokens is limited. Customers on one shared network all poll
+    // their own token status, and must not lock each other out.
+    skip: (req) => req.method !== 'POST',
     message: { error: 'Slow down - too many token requests from this address.' },
   });
   app.use('/api/v1/tokens', takeTokenLimiter);
+
+  // Other public write endpoints.
+  const publicFormLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests from this address. Please wait a minute.' },
+  });
+  app.use(['/api/v1/appointments', '/api/v1/feedback'], publicFormLimiter);
 
   app.get('/', (req, res) => {
     res.json({

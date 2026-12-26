@@ -205,12 +205,47 @@ async function getQueuesOverview() {
   });
 }
 
+const ACRONYMS = { opd: 'OPD', ent: 'ENT' };
+const labelFromKey = (key) => ACRONYMS[key]
+  || String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+/**
+ * Live load of every counter in use: the queues an admin defined, plus any
+ * other counter with people at it (the built-in ones have no definition).
+ */
+async function getWorkload() {
+  const [overview, active, stats] = await Promise.all([
+    getQueuesOverview(),
+    queueService.getActiveQueue(),
+    require('./analytics.service').getTrafficStats(),
+  ]);
+  const defined = overview.filter(q => (q.enabled && !q.archived) || q.waitingCount > 0 || q.nowServing !== null);
+  const known = new Set(defined.map(q => q.key));
+  const serving = active.nowServing || {};
+  const others = new Set([...(active.waiting || []).map(t => t.service), ...Object.keys(serving)].filter(k => !known.has(k)));
+
+  return [...defined, ...[...others].map(key => {
+    const waitingCount = active.waiting.filter(t => t.service === key).length;
+    return {
+      key,
+      label: labelFromKey(key),
+      enabled: true,
+      waitingCount,
+      nowServing: serving[key]?.number ?? null,
+      avgServiceSeconds: null,
+      estimatedWaitSeconds: waitingCount * stats.avgServiceSeconds,
+      atCapacity: false,
+    };
+  })];
+}
+
 module.exports = {
   slugify,
   listQueues,
   getActiveQueues,
   getQueuesOverview,
   getQueueOverviewById,
+  getWorkload,
   createQueue,
   updateQueue,
   setEnabled,

@@ -10,110 +10,7 @@
  * (added in v2 once a test project is provisioned).
  */
 
-// Set required env vars BEFORE importing anything that reads them.
-process.env.NODE_ENV = 'test';
-process.env.PORT = '0';
-process.env.CORS_ORIGIN = 'http://localhost:5173';
-process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-test-secret-1234';
-process.env.JWT_EXPIRES_IN = '1h';
-process.env.ADMIN_USERNAME = 'admin';
-process.env.ADMIN_PASSWORD = 'testpassword123';
-process.env.FIREBASE_PROJECT_ID = 'test-project';
-process.env.FIREBASE_CLIENT_EMAIL = 'test@test.iam.gserviceaccount.com';
-process.env.FIREBASE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\\nfake\\n-----END PRIVATE KEY-----\\n';
-process.env.FIREBASE_DATABASE_URL = 'https://test.firebaseio.com';
-process.env.ANALYTICS_SINK = 'csv';
-process.env.ANALYTICS_CSV_PATH = '/tmp/queueless_test_events.csv';
-
-// Mock Firebase Admin entirely. A simple in-memory store mirrors the parts of
-// the API our service uses: ref().once(), .set(), .update(), .remove(),
-// .transaction().
-jest.mock('../src/config/firebase', () => {
-  const store = {};
-  function get(path) {
-    return path.split('/').reduce((acc, key) => (acc ? acc[key] : undefined), store);
-  }
-  function set(path, value) {
-    const keys = path.split('/');
-    let node = store;
-    for (let i = 0; i < keys.length - 1; i++) {
-      node[keys[i]] = node[keys[i]] || {};
-      node = node[keys[i]];
-    }
-    node[keys[keys.length - 1]] = value;
-  }
-  function remove(path) {
-    const keys = path.split('/');
-    let node = store;
-    for (let i = 0; i < keys.length - 1; i++) {
-      if (!node[keys[i]]) return;
-      node = node[keys[i]];
-    }
-    delete node[keys[keys.length - 1]];
-  }
-  function makeRef(path) {
-    return {
-      once: async () => ({
-        exists: () => get(path) !== undefined,
-        val: () => get(path) ?? null,
-      }),
-      set: async (val) => set(path, val),
-      update: async (patch) => set(path, { ...(get(path) || {}), ...patch }),
-      remove: async () => remove(path),
-      transaction: async (fn) => {
-        const next = fn(get(path));
-        if (next === undefined) return { committed: false };
-        set(path, next);
-        return { committed: true, snapshot: { val: () => next } };
-      },
-    };
-  }
-  return {
-    admin: {},
-    db: { ref: makeRef },
-    refs: {
-      queueState: () => makeRef('queue/state'),
-      tokens: () => makeRef('queue/tokens'),
-      token: (id) => makeRef(`queue/tokens/${id}`),
-      counter: () => makeRef('queue/counter'),
-      admins: () => makeRef('admins'),
-      admin: (u) => makeRef(`admins/${u}`),
-      staff: () => makeRef('staff'),
-      staffMember: (u) => makeRef(`staff/${u}`),
-      presence: () => makeRef('presence'),
-      presenceMember: (u) => makeRef(`presence/${u}`),
-      appConfig: () => makeRef('config'),
-      queues: () => makeRef('queues'),
-      queueDef: (id) => makeRef(`queues/${id}`),
-      conversations: () => makeRef('conversations'),
-      conversationMeta: (id) => makeRef(`conversations/${id}/meta`),
-      conversationMessages: (id) => makeRef(`conversations/${id}/messages`),
-      conversationMessage: (id, mid) => makeRef(`conversations/${id}/messages/${mid}`),
-      conversationReads: (id) => makeRef(`conversations/${id}/reads`),
-      conversationRead: (id, u) => makeRef(`conversations/${id}/reads/${u}`),
-      messageSignal: (id) => makeRef(`messageSignals/${id}`),
-      notifications: (u) => makeRef(`notifications/${u}`),
-      notification: (u, id) => makeRef(`notifications/${u}/${id}`),
-      notificationSignal: (u) => makeRef(`notificationSignals/${u}`),
-      aiConversations: (u) => makeRef(`aiConversations/${u}`),
-      aiConversation: (u, cid) => makeRef(`aiConversations/${u}/${cid}`),
-      aiConversationMeta: (u, cid) => makeRef(`aiConversations/${u}/${cid}/meta`),
-      aiConversationMessages: (u, cid) => makeRef(`aiConversations/${u}/${cid}/messages`),
-      aiConversationMessage: (u, cid, mid) => makeRef(`aiConversations/${u}/${cid}/messages/${mid}`),
-      shares: () => makeRef('shares'),
-      share: (id) => makeRef(`shares/${id}`),
-      auditLogs: () => makeRef('auditLogs'),
-      auditLog: (id) => makeRef(`auditLogs/${id}`),
-      uploads: () => makeRef('uploads'),
-      upload: (id) => makeRef(`uploads/${id}`),
-      uploadIndex: (o) => makeRef(`uploadIndex/${o}`),
-      uploadIndexEntry: (o, id) => makeRef(`uploadIndex/${o}/${id}`),
-      feedback: () => makeRef('feedback'),
-      feedbackEntry: (t) => makeRef(`feedback/${t}`),
-    },
-    __resetStore: () => Object.keys(store).forEach(k => delete store[k]),
-  };
-});
+jest.mock('../src/config/firebase', () => require('./helpers/memoryFirebase').createMemoryFirebase());
 
 const request = require('supertest');
 const buildApp = require('../src/app');
@@ -132,7 +29,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   // Clean up test CSV.
-  try { fs.unlinkSync('/tmp/queueless_test_events.csv'); } catch {}
+  try { fs.unlinkSync(process.env.ANALYTICS_CSV_PATH); } catch {}
 });
 
 describe('Health check', () => {

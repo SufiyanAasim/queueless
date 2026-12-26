@@ -5,6 +5,7 @@ const authService = require('./services/auth.service');
 const analyticsService = require('./services/analytics.service');
 const expiryService = require('./services/expiry.service');
 const schedulerService = require('./services/scheduler.service');
+const autoModeService = require('./services/autoMode.service');
 const appointmentMergeService = require('./services/appointmentMerge.service');
 const { registerSubscribers } = require('./events');
 
@@ -17,6 +18,8 @@ async function main() {
   expiryService.startExpirySweep();
   schedulerService.startScheduler();
   appointmentMergeService.startAppointmentMerge();
+  autoModeService.resumeAutoMode()
+    .catch(err => console.error('[autoMode] Could not resume after restart:', err.message));
   console.log('[boot] Firebase state initialized.');
 
   const app = buildApp();
