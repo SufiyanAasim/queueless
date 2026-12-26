@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Empty, Page, PageHeader } from '../components/ui.jsx';
 
 const KEY = 'queueless.tokenHistory';
 
@@ -11,57 +12,32 @@ export default function TokenHistory() {
   const [history, setHistory] = useState(loadHistory);
 
   const clear = () => {
-    if (!window.confirm('Clear all token history from this device?')) return;
+    if (!window.confirm('Clear the token list on this device?')) return;
     localStorage.removeItem(KEY);
     setHistory([]);
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-12">
-      <div className="flex items-end justify-between mb-8 flex-wrap gap-4">
-        <div>
-          <div className="label">Your device</div>
-          <h1 className="font-display text-5xl tracking-tightest leading-none mt-2">Token history</h1>
-        </div>
-        {history.length > 0 && (
-          <button onClick={clear} className="text-xs text-graphite hover:text-accent underline underline-offset-2">
-            Clear history
-          </button>
-        )}
-      </div>
-
+    <Page width="form">
+      <PageHeader title="My tokens" sub="Kept on this device only. Clearing your browser data removes them.">
+        {history.length > 0 && <button onClick={clear} className="btn-secondary btn-sm">Clear list</button>}
+      </PageHeader>
       {history.length === 0 ? (
-        <div className="text-center py-20 border border-rule">
-          <div className="font-display text-4xl text-ash">No history yet</div>
-          <p className="mt-3 text-sm text-graphite">Tokens you take on this device will appear here.</p>
-          <Link to="/take" className="btn-primary mt-8 inline-flex">Take a token</Link>
-        </div>
+        <Empty title="No tokens yet" action={<Link to="/take" className="btn-primary">Take a token</Link>}>Tokens you take on this device show up here.</Empty>
       ) : (
-        <div className="border border-rule divide-y divide-rule bg-cream">
+        <div className="panel rows overflow-hidden">
           {history.map(t => (
-            <Link
-              key={t.id}
-              to={`/token/${t.id}`}
-              className="flex items-center gap-5 px-5 py-4 hover:bg-paper transition-colors group"
-            >
-              <div className="font-display text-4xl num tracking-tightest shrink-0 text-ink group-hover:text-accent transition-colors">
-                {String(t.number).padStart(2, '0')}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-ink truncate">{t.serviceLabel || t.service}</div>
-                <div className="text-xs text-graphite mt-0.5">
-                  {t.issuedAt ? new Date(t.issuedAt).toLocaleString() : 'Unknown time'}
-                </div>
-              </div>
-              <div className="text-graphite text-xs shrink-0">View →</div>
+            <Link key={t.id} to={`/token/${t.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-hover">
+              <span className="w-24 text-2xl font-semibold tracking-[-0.03em]">{t.code || String(t.number).padStart(3, '0')}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold truncate">{t.serviceLabel || t.service}</span>
+                <span className="block text-[13px] text-graphite">{t.issuedAt ? new Date(t.issuedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Unknown time'}</span>
+              </span>
+              <span className="text-sm font-semibold text-accent">Open</span>
             </Link>
           ))}
         </div>
       )}
-
-      <p className="mt-8 text-xs text-graphite text-center">
-        History is stored only on this device. Clearing your browser data will remove it.
-      </p>
-    </div>
+    </Page>
   );
 }

@@ -1,156 +1,101 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
-import { getServices, getServiceLabel } from '../utils/industry.js';
+import { useQueues } from '../hooks/useQueues.js';
+import { isPriorityTier, latestCalled, tokenCode, withStranded } from '../utils/tokens.js';
+import { useNow } from '../components/LiveTimer.jsx';
+import { Chip } from '../components/ui.jsx';
 
+/** Wall screen: the latest call as large as it can be, every other counter beside it. */
 export default function Display() {
-  const { state, tokens, announcement } = useQueueState();
+  const { state, tokens, announcement, loading, error } = useQueueState();
   const cfg = useAppConfig();
-  const services = getServices(cfg.industry);
-  const [time, setTime] = useState(new Date());
-  const [flashId, setFlashId] = useState(null);
-  const prevCalledRef = useRef({});
-  const flashTimerRef = useRef(null);
+  const { services: active, labelOf } = useQueues();
+  const now = useNow(1000);
+  const [flash, setFlash] = useState(null);
+  const seen = useRef(null);
 
+  const list = Object.values(tokens || {});
+  const services = withStranded(active, list, cfg.industry);
+  const latest = latestCalled(list);
+  const waiting = list.filter(t => t.status === 'waiting');
+  const priority = waiting.filter(isPriorityTier).length;
+  const paused = state?.status === 'paused';
+  // Say nothing about counters until the queue has loaded once.
+  const known = Boolean(state);
+
+  // Pulse on a new call, but not for the one already up when the screen starts.
+  const callKey = latest ? `${latest.id}:${latest.calledAt}` : '';
   useEffect(() => {
-    const t = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    if (loading) return undefined;
+    const isNew = seen.current !== null && callKey && callKey !== seen.current;
+    seen.current = callKey;
+    if (!isNew) return undefined;
+    setFlash(callKey);
+    const id = setTimeout(() => setFlash(null), 4000);
+    return () => clearTimeout(id);
+  }, [callKey, loading]);
 
-  const tokenList = Object.values(tokens || {});
-  const isPaused = state?.status === 'paused';
-
-  // Flash animation when a new token is called
-  useEffect(() => {
-    tokenList.forEach(t => {
-      if (t.status === 'called' && prevCalledRef.current[t.service] !== t.id) {
-        prevCalledRef.current[t.service] = t.id;
-        clearTimeout(flashTimerRef.current);
-        setFlashId(t.id);
-        flashTimerRef.current = setTimeout(() => setFlashId(null), 2000);
-      }
-    });
-  }, [tokens]);
-
-  const priorityWaiting = tokenList.filter(t => t.status === 'waiting' && t.priority === 'priority');
-  const priorityCalled = tokenList.find(t => t.status === 'called' && t.priority === 'priority');
+  const others = services.filter(s => s.id !== latest?.service);
+  const dense = others.length > 6;
 
   return (
-    <div className="min-h-screen bg-ink text-paper flex flex-col select-none">
-      {/* Announcement banner */}
-      {announcement?.message && (
-        <div className="px-8 py-3 bg-warn text-ink text-sm font-medium text-center tracking-wide">
-          {announcement.message}
-        </div>
-      )}
-
-      {/* Display message (permanent welcome message from admin settings) */}
-      {cfg.displayMessage && (
-        <div className="px-8 py-2.5 border-b border-teal-500/30 bg-teal-900/20 text-teal-200 text-sm text-center tracking-wide">
-          {cfg.displayMessage}
-        </div>
-      )}
-
-      {/* Top bar */}
-      <div className="flex items-center justify-between px-8 py-5 border-b border-paper/10">
+    <div className="dark min-h-screen flex flex-col gap-4 p-4 lg:p-6 text-ink" style={{ background: 'linear-gradient(115deg, #10161b 0 62%, #172027 62%)' }}>
+      <header className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
-          <span className="text-xs tracking-[0.18em] uppercase text-paper/50">{cfg.orgName}</span>
-          <span className="ml-3 text-xs text-paper/30">· Queue Display</span>
+          <div className="text-2xl lg:text-3xl font-semibold tracking-[-0.02em]">{cfg.orgName}</div>
+          {cfg.location && <div className="text-graphite">{cfg.location}</div>}
         </div>
-        <div className="flex items-center gap-4">
-          {isPaused && (
-            <span className="text-xs px-3 py-1 border border-warn/50 text-warn">Queue paused</span>
-          )}
-          {priorityWaiting.length > 0 && (
-            <span className="text-xs px-3 py-1 border border-warn/50 text-warn flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-warn animate-pulse" />
-              {priorityWaiting.length} priority waiting
-            </span>
-          )}
-          <span className="font-mono text-paper/50 text-sm">{time.toLocaleTimeString()}</span>
+        <div className="flex items-center gap-3">
+          {paused && <Chip tone="warn" className="!text-base !px-3 !py-2">Queue paused</Chip>}
+          {error && <Chip tone="warn" className="!text-base !px-3 !py-2">Reconnecting</Chip>}
+          <div className="text-3xl lg:text-4xl font-semibold tracking-[-0.03em]">{new Date(now).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
         </div>
-      </div>
+      </header>
 
-      {/* Priority section */}
-      {(priorityCalled || priorityWaiting.length > 0) && (
-        <div className="mx-8 mt-6 border border-warn/40 bg-warn/10 p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="w-2 h-2 rounded-full bg-warn animate-pulse" />
-            <span className="text-xs tracking-[0.18em] uppercase text-warn font-medium">Priority counter</span>
-          </div>
-          {priorityCalled ? (
-            <div className="flex items-baseline gap-4">
-              <span
-                className={`font-display num leading-none tracking-tightest text-warn ${flashId === priorityCalled.id ? 'animate-pulse' : ''}`}
-                style={{ fontSize: 'clamp(3rem, 8vw, 7rem)' }}
-              >
-                #{String(priorityCalled.number).padStart(2, '0')}
-              </span>
-              <span className="text-warn/70 text-sm">{getServiceLabel(priorityCalled.service, cfg.industry)} · Now serving</span>
-            </div>
+      <main className="flex-1 grid lg:grid-cols-[1.45fr_1fr] gap-4 min-h-0">
+        <section aria-live="polite" className={`panel p-6 lg:p-10 flex flex-col justify-center ${flash && flash === callKey ? 'animate-called' : ''}`}>
+          {latest ? (
+            <>
+              <div className="text-xl lg:text-3xl font-medium text-graphite">Now serving</div>
+              <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: 'clamp(5rem, 17vw, 21rem)' }}>{tokenCode(latest, cfg.industry)}</div>
+              <div className="mt-4 text-2xl lg:text-5xl font-semibold tracking-[-0.025em]">Please go to {labelOf(latest.service)}</div>
+              {latest.note && <div className="mt-3 text-xl lg:text-2xl text-graphite">{latest.note}</div>}
+            </>
           ) : (
-            <p className="text-warn/50 text-sm">Preparing next priority customer…</p>
+            <>
+              <div className="text-4xl lg:text-7xl font-semibold tracking-[-0.03em]">{paused ? 'The queue is paused' : 'Welcome'}</div>
+              <div className="mt-4 text-xl lg:text-3xl text-graphite">{cfg.displayMessage || 'Your number will appear here when it is called.'}</div>
+            </>
           )}
-        </div>
-      )}
+        </section>
 
-      {/* Service cards */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className={`grid gap-6 w-full max-w-6xl ${
-          services.length === 1 ? 'grid-cols-1 max-w-sm' :
-          services.length === 2 ? 'grid-cols-2' :
-          services.length <= 4 ? 'grid-cols-2 lg:grid-cols-4' :
-          'grid-cols-2 lg:grid-cols-3'
-        }`}>
-          {services.map(s => {
-            const called = tokenList.find(t => t.status === 'called' && t.service === s.id);
-            const waiting = tokenList.filter(t => t.status === 'waiting' && t.service === s.id);
-            const isFlashing = called && flashId === called.id;
-
-            return (
-              <div
-                key={s.id}
-                className={`border p-6 flex flex-col transition-all duration-500 ${
-                  called ? 'border-accent bg-accent/10' : 'border-paper/10 bg-paper/5'
-                } ${isFlashing ? 'scale-105' : ''}`}
-              >
-                <div className="text-xs tracking-[0.15em] uppercase text-paper/50 mb-4">{s.title}</div>
-
-                <div
-                  className={`font-display num leading-none tracking-tightest flex-1 flex items-center transition-colors ${
-                    called ? 'text-accent' : 'text-paper/20'
-                  }`}
-                  style={{ fontSize: 'clamp(4rem, 10vw, 10rem)' }}
-                >
-                  {called ? `#${String(called.number).padStart(2, '0')}` : '—'}
-                </div>
-
-                {called?.note && (
-                  <div className="mt-2 text-xs text-accent/70 italic border-t border-accent/20 pt-2">
-                    {called.note}
+        <section aria-label="Other counters" className="panel overflow-hidden flex flex-col">
+          <ul className={`flex-1 grid auto-rows-fr ${dense ? 'sm:grid-cols-2' : ''}`}>
+            {others.map(s => {
+              const called = list.find(t => t.status === 'called' && t.service === s.id);
+              const count = waiting.filter(t => t.service === s.id).length;
+              const closed = state?.pausedServices?.includes(s.id);
+              return (
+                <li key={s.id} className={`px-5 py-3 border-b border-rule ${dense ? '' : 'flex items-center justify-between gap-4'}`}>
+                  <div className="min-w-0">
+                    <div className="text-lg lg:text-xl font-semibold truncate">{s.title}</div>
+                    <div className="text-graphite">{!known ? '\u00a0' : closed ? 'Paused' : count ? `${count} waiting` : 'No wait'}</div>
                   </div>
-                )}
+                  <div className={`font-semibold tracking-[-0.04em] leading-tight ${dense ? 'text-3xl' : 'text-4xl lg:text-5xl'} ${called ? '' : 'text-ash'}`}>
+                    {called ? tokenCode(called, cfg.industry) : known ? 'Free' : '\u00a0'}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </main>
 
-                <div className="mt-4 flex items-center justify-between text-xs">
-                  <span className={called ? 'text-accent font-medium' : 'text-paper/30'}>
-                    {called ? 'Now serving' : 'No one called'}
-                  </span>
-                  <span className="text-paper/40">{waiting.length} waiting</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Bottom ticker */}
-      <div className="px-8 py-4 border-t border-paper/10 flex items-center justify-between text-xs text-paper/30">
-        <span>Scan QR on your device or ask staff for your token number</span>
-        <span className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
-          Live
-        </span>
-      </div>
+      <footer className="panel px-5 py-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-lg lg:text-xl">
+        <span className="font-medium">{announcement?.message || (latest && cfg.displayMessage) || 'Follow your place from your phone with the link on your token.'}</span>
+        {known && <span className="text-graphite whitespace-nowrap">{waiting.length} {waiting.length === 1 ? 'person' : 'people'} waiting{priority > 0 && `, ${priority} priority`}</span>}
+      </footer>
     </div>
   );
 }

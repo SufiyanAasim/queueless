@@ -1,201 +1,107 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiListAdmins, apiCreateAdmin, apiDeleteAdmin, apiSetAdminRole } from '../services/api.js';
+import { ROLE_NAME } from '../utils/roles.js';
+import { apiError } from '../utils/tokens.js';
+import { Chip, Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
-const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', manager: 'Manager' };
+const EMPTY = { username: '', password: '', displayName: '', role: 'admin' };
 
 export default function AdminManage() {
   const { user } = useAuth();
-  const isSuperadmin = user?.role === 'superadmin';
-
-  const [admins, setAdmins] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [admins, setAdmins] = useState(null);
+  const [form, setForm] = useState(EMPTY);
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ username: '', password: '', displayName: '', role: 'admin' });
   const [formError, setFormError] = useState(null);
-  const [deleting, setDeleting] = useState(null);
-
-  const changeRole = async (username, role) => {
-    try {
-      await apiSetAdminRole(username, role);
-      setAdmins(a => a.map(adm => adm.username === username ? { ...adm, role } : adm));
-    } catch (e) {
-      alert(e.response?.data?.error || 'Could not change role.');
-    }
-  };
+  const [error, setError] = useState(null);
+  const [busyUser, setBusyUser] = useState(null);
 
   useEffect(() => {
     if (!user) return;
-    apiListAdmins().then(setAdmins).finally(() => setLoading(false));
+    apiListAdmins().then(setAdmins).catch(e => { setError(apiError(e, 'The admin list could not be loaded.')); setAdmins([]); });
   }, [user]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
 
-  const handleCreate = async (e) => {
+  // The server enforces both rules; the page only hides what would be refused.
+  const canManage = user.role !== 'manager';
+  const isSuper = user.role === 'superadmin';
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const create = async (e) => {
     e.preventDefault();
-    setFormError(null);
-    if (!form.username || !form.password) { setFormError('Username and password are required.'); return; }
     setCreating(true);
+    setFormError(null);
     try {
-      const newAdmin = await apiCreateAdmin(form);
-      setAdmins(a => [...a, newAdmin]);
-      setForm({ username: '', password: '', displayName: '', role: 'admin' });
-    } catch (e) {
-      setFormError(e.response?.data?.error || 'Could not create admin account.');
+      const admin = await apiCreateAdmin(form);
+      setAdmins(a => [...a, admin]);
+      setForm(EMPTY);
+    } catch (err) {
+      setFormError(apiError(err, 'The account could not be added.'));
     } finally {
       setCreating(false);
     }
   };
 
-  const handleDelete = async (username) => {
-    if (username === user.username) return;
-    if (!window.confirm(`Remove admin account "${username}"? This cannot be undone.`)) return;
-    setDeleting(username);
-    try {
-      await apiDeleteAdmin(username);
-      setAdmins(a => a.filter(adm => adm.username !== username));
-    } catch {
-      alert('Could not remove admin account.');
-    } finally {
-      setDeleting(null);
-    }
+  const change = async (username, fn, apply, fallback) => {
+    setBusyUser(username);
+    setError(null);
+    try { await fn(); setAdmins(apply); }
+    catch (err) { setError(apiError(err, fallback)); }
+    finally { setBusyUser(null); }
+  };
+  const setRole = (a, role) => change(a.username, () => apiSetAdminRole(a.username, role), list => list.map(x => (x.username === a.username ? { ...x, role } : x)), 'The role could not be changed.');
+  const remove = (a) => {
+    if (!window.confirm(`Remove the admin account ${a.username}? This cannot be undone.`)) return;
+    change(a.username, () => apiDeleteAdmin(a.username), list => list.filter(x => x.username !== a.username), 'The account could not be removed.');
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 xl:px-10 py-10">
-      <div className="flex items-end justify-between mb-10 flex-wrap gap-4">
-        <div>
-          <div className="label">Admin · Accounts</div>
-          <h1 className="font-display text-5xl tracking-tightest leading-none mt-2">Admin accounts</h1>
-        </div>
-        <Link to="/admin" className="btn-secondary text-sm">Back to dashboard</Link>
+    <Page>
+      <PageHeader title="Admins" sub={canManage ? 'People who can manage this workspace.' : 'Managers can see this list. An administrator can add or remove accounts.'} />
+      {error && <Notice tone="error" className="mb-4">{error}</Notice>}
+      <div className={`grid gap-4 items-start ${canManage ? 'xl:grid-cols-[1fr_340px]' : ''}`}>
+        {!admins ? <Loading>Loading admins</Loading> : (
+          <div className="panel overflow-x-auto">
+            <table className="data-table min-w-[480px]">
+              <thead><tr><th className="!pl-5">Name</th><th>Role</th><th /></tr></thead>
+              <tbody>
+                {admins.map(a => {
+                  const self = a.username === user.username;
+                  return (
+                    <tr key={a.username}>
+                      <td className="!pl-5"><span className="flex items-center gap-2 font-semibold">{a.displayName || a.username}{self && <Chip tone="success">You</Chip>}</span><span className="text-[13px] text-graphite">{a.username}</span></td>
+                      <td>
+                        {isSuper && !self ? (
+                          <select value={a.role || 'admin'} onChange={e => setRole(a, e.target.value)} disabled={busyUser === a.username} aria-label={`Role for ${a.username}`} className="field !min-h-[36px] !py-1 !text-sm !w-auto">
+                            {Object.entries(ROLE_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                          </select>
+                        ) : (ROLE_NAME[a.role] || ROLE_NAME.admin)}
+                      </td>
+                      <td className="text-right !pr-5">{canManage && !self && <button onClick={() => remove(a)} disabled={busyUser === a.username} className="btn-text !text-accent">Remove</button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {canManage && (
+          <form onSubmit={create} className="panel panel-pad space-y-4">
+            <h2 className="section-title">Add an admin</h2>
+            <Field label="Name"><input value={form.displayName} onChange={set('displayName')} maxLength={50} placeholder="Branch manager" className="field" /></Field>
+            <Field label="Username"><input value={form.username} onChange={set('username')} required autoComplete="off" autoCapitalize="none" spellCheck={false} className="field" /></Field>
+            <Field label="Password" hint="At least 8 characters"><input type="password" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" className="field" /></Field>
+            <Field label="Role" hint={form.role === 'manager' ? 'Runs the queue but cannot add or remove admins.' : 'Runs the queue and manages accounts.'}>
+              <select value={form.role} onChange={set('role')} className="field"><option value="admin">{ROLE_NAME.admin}</option><option value="manager">{ROLE_NAME.manager}</option></select>
+            </Field>
+            {formError && <Notice tone="error">{formError}</Notice>}
+            <button disabled={creating} className="btn-primary w-full">{creating ? 'Adding…' : 'Add admin'}</button>
+          </form>
+        )}
       </div>
-
-      <div className="grid grid-cols-2 gap-px bg-rule mb-8">
-        <div className="bg-paper p-5">
-          <div className="label">Total admins</div>
-          <div className="font-display text-4xl tracking-tightest mt-1">{admins.length}</div>
-        </div>
-        <div className="bg-paper p-5">
-          <div className="label">Signed in as</div>
-          <div className="font-display text-2xl tracking-tightest mt-1">{user.username}</div>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-graphite text-center py-10">Loading…</div>
-      ) : admins.length === 0 ? (
-        <div className="text-center py-12 border border-rule text-graphite mb-8">
-          <div className="font-display text-3xl text-ash">No admins found</div>
-          <p className="mt-2 text-sm">Add an admin account below.</p>
-        </div>
-      ) : (
-        <div className="border border-rule mb-8">
-          <div className="px-4 py-3 bg-ink text-paper text-xs tracking-[0.18em] uppercase font-medium grid grid-cols-12 gap-3">
-            <div className="col-span-4">Name</div>
-            <div className="col-span-4">Username</div>
-            <div className="col-span-2">Role</div>
-            <div className="col-span-2 text-right">Action</div>
-          </div>
-          <div className="divide-y divide-rule bg-cream">
-            {admins.map(adm => (
-              <div key={adm.username} className="px-4 py-3 grid grid-cols-12 gap-3 items-center text-sm">
-                <div className="col-span-4 font-medium flex items-center gap-2">
-                  {adm.displayName || adm.username}
-                  {adm.username === user.username && (
-                    <span className="text-xs px-1.5 py-0.5 border border-success/50 text-success bg-success/5">You</span>
-                  )}
-                </div>
-                <div className="col-span-4 text-graphite font-mono text-xs">{adm.username}</div>
-                <div className="col-span-2 text-xs">
-                  {isSuperadmin && adm.username !== user.username ? (
-                    <select
-                      value={adm.role || 'admin'}
-                      onChange={e => changeRole(adm.username, e.target.value)}
-                      className="border border-rule bg-paper px-1.5 py-1 text-xs focus:outline-none focus:border-ink"
-                    >
-                      <option value="superadmin">Super Admin</option>
-                      <option value="admin">Admin</option>
-                      <option value="manager">Manager</option>
-                    </select>
-                  ) : (
-                    <span className="text-graphite">{ROLE_LABEL[adm.role] || adm.role || 'Admin'}</span>
-                  )}
-                </div>
-                <div className="col-span-2 text-right">
-                  {adm.username === user.username ? (
-                    <span className="text-xs text-ash">—</span>
-                  ) : (
-                    <button
-                      onClick={() => handleDelete(adm.username)}
-                      disabled={deleting === adm.username}
-                      className="text-xs text-accent hover:underline disabled:opacity-40"
-                    >
-                      {deleting === adm.username ? '…' : 'Remove'}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="border border-rule p-6">
-        <h2 className="font-display text-2xl mb-6">Add admin account</h2>
-        <form onSubmit={handleCreate} className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="label block mb-1">Username</label>
-            <input
-              value={form.username}
-              onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-              placeholder="e.g. manager01"
-              className="w-full border border-rule bg-paper px-3 py-2.5 text-sm focus:outline-none focus:border-ink"
-            />
-          </div>
-          <div>
-            <label className="label block mb-1">Display name <span className="normal-case font-normal text-graphite">(optional)</span></label>
-            <input
-              value={form.displayName}
-              onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))}
-              placeholder="e.g. Branch Manager"
-              className="w-full border border-rule bg-paper px-3 py-2.5 text-sm focus:outline-none focus:border-ink"
-            />
-          </div>
-          <div>
-            <label className="label block mb-1">Password</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-              placeholder="Min 8 characters"
-              className="w-full border border-rule bg-paper px-3 py-2.5 text-sm focus:outline-none focus:border-ink"
-            />
-          </div>
-          <div>
-            <label className="label block mb-1">Role</label>
-            <select
-              value={form.role}
-              onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
-              className="w-full border border-rule bg-paper px-3 py-2.5 text-sm focus:outline-none focus:border-ink"
-            >
-              <option value="admin">Admin — full operations + account management</option>
-              <option value="manager">Manager — operations only (no account management)</option>
-            </select>
-          </div>
-
-          {formError && (
-            <div className="sm:col-span-2 p-3 border border-accent bg-accent/5 text-accent-deep text-sm">{formError}</div>
-          )}
-
-          <div className="sm:col-span-2">
-            <button type="submit" disabled={creating} className="btn-primary">
-              {creating ? 'Creating…' : 'Add admin account'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    </Page>
   );
 }

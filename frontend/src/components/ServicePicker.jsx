@@ -1,0 +1,32 @@
+import { formatMinutes } from '../utils/tokens.js';
+import { Chip } from './ui.jsx';
+
+/** One-of-many service list. Waits are shown when the services carry them. */
+export default function ServicePicker({ services, value, onChange, paused = [], showWaits = false }) {
+  return (
+    <fieldset className="panel p-1.5">
+      <legend className="sr-only">Service</legend>
+      <div className={services.length > 6 ? 'grid sm:grid-cols-2 gap-0.5' : 'grid gap-0.5'}>
+        {services.map(s => {
+          const closed = paused.includes(s.id);
+          const on = value === s.id;
+          return (
+            <label key={s.id} className={`flex items-center gap-3 min-h-[58px] px-3 py-2 rounded-control ${on ? 'bg-accent-soft' : ''} ${closed ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-hover'}`}>
+              <input type="radio" name="service" checked={on} disabled={closed} onChange={() => onChange(s.id)} className="w-[18px] h-[18px] shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold leading-snug">{s.title}</span>
+                {s.desc && <span className="block text-[13px] text-graphite leading-snug">{s.desc}</span>}
+              </span>
+              {closed ? <Chip tone="warn">Paused</Chip> : showWaits && (
+                <span className="text-right text-sm whitespace-nowrap">
+                  <span className="block font-semibold">{s.count ? formatMinutes(s.waitSeconds) : 'No wait'}</span>
+                  {s.count > 0 && <span className="block text-[13px] text-graphite">{s.count} waiting</span>}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}

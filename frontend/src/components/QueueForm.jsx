@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Field, Notice } from './ui.jsx';
 
 export const EMPTY_QUEUE_FORM = { label: '', prefix: '', capacity: '', avgServiceSeconds: '', open: '', close: '' };
 
@@ -12,68 +13,36 @@ export function formToPayload(form) {
   };
 }
 
-/**
- * Reusable queue create/edit form. Roomy, single-purpose layout so the Create
- * and Manage screens stay uncluttered.
- */
+/** Create and edit form for one queue. */
 export default function QueueForm({ initial, onSubmit, onCancel, busy, submitLabel = 'Save', error }) {
   const [form, setForm] = useState(initial || EMPTY_QUEUE_FORM);
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
-  const field = 'mt-1 w-full border border-rule bg-paper px-3 py-2.5 text-sm focus:outline-none focus:border-ink';
-
   return (
-    <div className="space-y-6">
-      <div>
-        <label className="block">
-          <span className="label">Queue name *</span>
-          <input value={form.label} onChange={set('label')} maxLength={50} placeholder="e.g. Eye Specialist" className={field} />
-        </label>
-        <p className="mt-1.5 text-xs text-graphite">Shown to customers and staff. A url-safe key is derived automatically (e.g. “Eye Specialist” → <span className="font-mono">eye_specialist</span>).</p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <div>
-          <label className="block">
-            <span className="label">Token prefix</span>
-            <input value={form.prefix} onChange={set('prefix')} maxLength={4} placeholder="e.g. EY" className={`${field} uppercase`} />
-          </label>
-          <p className="mt-1.5 text-xs text-graphite">1–4 letters/digits shown before the token number.</p>
-        </div>
-        <div>
-          <label className="block">
-            <span className="label">Capacity</span>
-            <input type="number" min="0" value={form.capacity} onChange={set('capacity')} placeholder="No limit" className={field} />
-          </label>
-          <p className="mt-1.5 text-xs text-graphite">Optional — flags the queue when waiting count reaches this.</p>
-        </div>
-        <div>
-          <label className="block">
-            <span className="label">Average service time (seconds)</span>
-            <input type="number" min="1" value={form.avgServiceSeconds} onChange={set('avgServiceSeconds')} placeholder="e.g. 240" className={field} />
-          </label>
-          <p className="mt-1.5 text-xs text-graphite">Used for wait-time estimates. Leave blank to use the global default.</p>
-        </div>
+    <form onSubmit={e => { e.preventDefault(); onSubmit(form); }} className="space-y-5">
+      <Field label="Queue name" hint="Customers and staff see this name.">
+        <input value={form.label} onChange={set('label')} maxLength={50} required placeholder="Eye Specialist" className="field" />
+      </Field>
+      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+        <Field label="Token letters" hint="1 to 4 letters or digits shown before the number, such as EY-014.">
+          <input value={form.prefix} onChange={set('prefix')} maxLength={4} placeholder="EY" className="field uppercase" />
+        </Field>
+        <Field label="Capacity" hint="Optional. Flags the queue when this many people are waiting.">
+          <input type="number" min="0" value={form.capacity} onChange={set('capacity')} placeholder="No limit" className="field" />
+        </Field>
+        <Field label="Average service time, in seconds" hint="Used for wait estimates. Leave empty to use the general average.">
+          <input type="number" min="1" value={form.avgServiceSeconds} onChange={set('avgServiceSeconds')} placeholder="240" className="field" />
+        </Field>
         <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="label">Opens</span>
-            <input type="time" value={form.open} onChange={set('open')} className={field} />
-          </label>
-          <label className="block">
-            <span className="label">Closes</span>
-            <input type="time" value={form.close} onChange={set('close')} className={field} />
-          </label>
+          <Field label="Opens"><input type="time" value={form.open} onChange={set('open')} className="field" /></Field>
+          <Field label="Closes"><input type="time" value={form.close} onChange={set('close')} className="field" /></Field>
         </div>
       </div>
-
-      {error && <div className="p-3 border border-accent bg-accent/5 text-accent-deep text-sm">{error}</div>}
-
-      <div className="flex gap-3 pt-2">
-        <button onClick={() => onSubmit(form)} disabled={busy || !form.label.trim()} className="btn-primary disabled:opacity-40">
-          {busy ? 'Saving…' : submitLabel}
-        </button>
-        <button onClick={onCancel} className="btn-secondary">Cancel</button>
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="flex gap-2">
+        <button disabled={busy || !form.label.trim()} className="btn-primary">{busy ? 'Saving…' : submitLabel}</button>
+        <button type="button" onClick={onCancel} className="btn-secondary">Cancel</button>
       </div>
-    </div>
+    </form>
   );
 }

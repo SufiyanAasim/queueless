@@ -2,114 +2,91 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useQueueState } from '../hooks/useQueueState.js';
-import { useTheme } from '../context/ThemeContext.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
+import { useQueues } from '../hooks/useQueues.js';
+import { useAppConfig } from '../hooks/useAppConfig.js';
+import { formatMinutes, latestCalled, serviceWaits, tokenCode } from '../utils/tokens.js';
+import { Chip } from '../components/ui.jsx';
+
+const SHOWN = 5;
 
 export default function Home() {
-  const { state, tokens, announcement, loading } = useQueueState();
-  const { dark } = useTheme();
-  const tokenList = Object.values(tokens || {});
-  const waiting = tokenList.filter(t => t.status === 'waiting').length;
-  const nowServing = state?.currentTokenNumber || 0;
-  const [qrDataUrl, setQrDataUrl] = useState(null);
+  const cfg = useAppConfig();
+  const { services } = useQueues();
+  const { state, tokens, loading, error } = useQueueState();
+  const [qr, setQr] = useState(null);
 
   useEffect(() => {
-    const takeUrl = `${window.location.origin}/take`;
-    // QR foreground adapts to current theme
-    const qrDark = dark ? '#F0EBE3' : '#171615';
-    const qrLight = dark ? '#1C1A18' : '#FBF7F0';
-    QRCode.toDataURL(takeUrl, { width: 160, margin: 1, color: { dark: qrDark, light: qrLight } })
-      .then(setQrDataUrl)
-      .catch(() => {});
-  }, [dark]);
+    // Dark on white in both themes: some phone cameras cannot read an inverted code.
+    QRCode.toDataURL(`${window.location.origin}/take`, { width: 176, margin: 1 }).then(setQr).catch(() => {});
+  }, []);
+
+  const known = Boolean(!loading && !error && state);
+  const list = Object.values(tokens || {});
+  const paused = state?.status === 'paused';
+  const serving = latestCalled(list);
+  const waits = serviceWaits(services, list, cfg.avgServiceSeconds);
+  const total = list.filter(t => t.status === 'waiting').length;
+  // Busiest first when they do not all fit.
+  const shown = waits.length > SHOWN ? [...waits].sort((a, b) => b.count - a.count).slice(0, SHOWN) : waits;
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-10 lg:py-16">
-      {announcement?.message && (
-        <div className="mb-8 p-4 border border-warn bg-warn/10 text-warn text-sm font-medium">
-          {announcement.message}
+    <div className="grid lg:grid-cols-[1.1fr_1fr] gap-8 lg:gap-14 items-center lg:pt-8">
+      <div>
+        <h1 className="text-[40px] sm:text-[56px] lg:text-[64px] leading-[1.03] font-semibold tracking-[-0.04em]">
+          Take a token. Skip the waiting room.
+        </h1>
+        <p className="mt-5 text-lg text-graphite leading-relaxed max-w-md">
+          Join the queue from your phone, watch your place move, and walk up when your number is called.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-2.5">
+          <Link to="/take" className="btn-primary btn-lg">Take a token</Link>
+          <Link to="/book" className="btn-secondary btn-lg">Book a visit</Link>
         </div>
-      )}
-      {/* Hero */}
-      <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        <div className="lg:col-span-6">
-          <img
-            src={dark ? '/svg/queueless-wordmark-dark.svg' : '/svg/queueless-lockup.svg'}
-            alt="QueueLess - Smart Queue Management"
-            className="h-12 sm:h-16 w-auto mb-6"
-          />
-          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl tracking-tightest leading-[0.95]">
-            Take a digital<br />
-            <em className="text-accent">token.</em> Watch<br />
-            your position live.
-          </h1>
-          <p className="mt-6 text-base text-graphite max-w-lg leading-relaxed">
-            QueueLess replaces paper slips and crowded waiting rooms with a real-time, browser-based queue.
-            Pull a token from anywhere — a phone in a parking lot, a laptop across town — and arrive at the
-            counter only when the screen says it's your turn.
-          </p>
-
-          <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <Link to="/take" className="btn-primary">Take a token →</Link>
-            <Link to="/book" className="btn-secondary">Book an appointment</Link>
-            <Link to="/lookup" className="btn-secondary">I already have a token</Link>
-          </div>
-        </div>
-
-        {/* Live status panel - centered in its column */}
-        <aside className="lg:col-span-6 flex flex-col items-center">
-          <div className="card w-full max-w-sm">
-            <div className="flex items-center justify-between mb-6">
-              <span className="label">Right now</span>
-              {!loading && <StatusBadge status={state?.status || 'running'} />}
-            </div>
-
-            <div className="grid grid-cols-2 gap-6">
-              <div>
-                <div className="label">Now serving</div>
-                <div className="mt-3 font-display text-6xl tracking-tightest leading-none num text-accent">
-                  {nowServing > 0 ? String(nowServing).padStart(2, '0') : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="label">Waiting</div>
-                <div className="mt-3 font-display text-6xl tracking-tightest leading-none num">
-                  {String(waiting).padStart(2, '0')}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-rule">
-              <p className="text-xs text-graphite leading-relaxed">
-                Updates push live from the cloud — there's nothing to refresh.
-                {state?.status === 'paused' && (
-                  <span className="block mt-2 text-warn">
-                    The queue is currently paused. New tokens will resume shortly.
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          {/* Trust strip */}
-          <div className="mt-6 grid grid-cols-3 text-center text-[10px] tracking-[0.2em] uppercase text-graphite w-full max-w-sm">
-            <div className="border-r border-rule py-3">No app needed</div>
-            <div className="border-r border-rule py-3">Free to use</div>
-            <div className="py-3">No login</div>
-          </div>
-
-          {/* Scan-to-join QR */}
-          {qrDataUrl && (
-            <div className="mt-6 w-full max-w-sm border border-rule bg-cream p-4 flex items-center gap-4">
-              <img src={qrDataUrl} alt="Scan to take a token" className="w-16 h-16 shrink-0" />
-              <div>
-                <div className="label">Scan to join queue</div>
-                <p className="text-xs text-graphite mt-1">Point your phone camera here — no app needed.</p>
-              </div>
-            </div>
-          )}
-        </aside>
+        <p className="mt-4 text-sm text-graphite">
+          Free, with no app and no sign in. <Link to="/lookup" className="link">I already have a token</Link>
+        </p>
       </div>
+
+      <section aria-label="The queue right now" className="panel p-5 sm:p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="section-title">Right now</h2>
+          {known && <Chip tone={paused ? 'warn' : 'success'}>{paused ? 'Paused' : 'Open'}</Chip>}
+        </div>
+        {(loading || known) && <div className="mt-4 flex items-end justify-between gap-4">
+          <div>
+            <div className="label">Now serving</div>
+            <div className={`font-semibold leading-none tracking-[-0.045em] text-[64px] sm:text-[84px] ${serving ? 'text-accent' : 'text-ash'}`}>
+              {serving ? tokenCode(serving, cfg.industry) : known ? 'None' : '\u00a0'}
+            </div>
+          </div>
+          <div className="text-right pb-1">
+            <div className="label">Waiting</div>
+            <div className="text-[40px] font-semibold leading-none tracking-[-0.03em]">{known ? total : '\u00a0'}</div>
+          </div>
+        </div>}
+        {!loading && !known && <p className="mt-4 text-sm text-graphite">Live figures are not available right now. You can still take a token.</p>}
+        <ul className="mt-5 border-t border-rule rows">
+          {shown.map(s => (
+            <li key={s.id} className="flex items-baseline gap-3 py-2.5">
+              <span className="flex-1 font-semibold">{s.title}</span>
+              {s.count > 0 && <span className="text-sm text-graphite">{s.count} waiting</span>}
+              <span className="text-sm w-24 text-right">{!known ? '' : state.pausedServices?.includes(s.id) ? 'Paused' : s.count ? `about ${formatMinutes(s.waitSeconds)}` : 'No wait'}</span>
+            </li>
+          ))}
+        </ul>
+        {waits.length > SHOWN && (
+          <Link to="/take" className="link text-sm inline-block pt-1">See all {waits.length} services</Link>
+        )}
+        {qr && (
+          <div className="mt-4 pt-4 border-t border-rule hidden sm:flex items-center gap-4">
+            <img src={qr} alt="QR code that opens the token page" className="w-[76px] h-[76px] rounded-control" />
+            <div>
+              <div className="font-semibold">Scan to join from your phone</div>
+              <div className="text-sm text-graphite">Point the camera here to pick a service.</div>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

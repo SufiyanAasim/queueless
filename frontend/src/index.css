@@ -2,107 +2,196 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  html {
-    font-feature-settings: 'cv11', 'ss01', 'tnum';
-    -webkit-font-smoothing: antialiased;
-  }
-  body {
-    background-image:
-      radial-gradient(circle at 15% 20%, rgba(0,0,0,0.015) 1px, transparent 1px),
-      radial-gradient(circle at 65% 70%, rgba(0,0,0,0.015) 1px, transparent 1px);
-    background-size: 28px 28px, 36px 36px;
-  }
-  .dark body {
-    background-image:
-      radial-gradient(circle at 15% 20%, rgba(255,255,255,0.015) 1px, transparent 1px),
-      radial-gradient(circle at 65% 70%, rgba(255,255,255,0.015) 1px, transparent 1px);
-  }
+:root {
+  --ground: 228 233 237;
+  --ink: 23 33 42;
+  --graphite: 70 83 96;
+  --ash: 94 107 120;
+  --accent: 178 64 28;
+  --on-accent: 255 255 255;
+  --success: 35 97 74;
+  --warn: 122 82 0;
 
-  /* Dark mode semantic overrides — all warm greys shift to cool-dark */
+  --line: rgb(23 33 42 / 0.12);
+  --hover: rgb(23 33 42 / 0.05);
+  --glass: rgb(255 255 255 / 0.64);
+  --glass-edge: rgb(255 255 255 / 0.9);
+  --glass-solid: #f3f6f8;
+  --field: rgb(255 255 255 / 0.72);
+  --field-line: rgb(23 33 42 / 0.24);
+  --accent-soft: rgb(178 64 28 / 0.09);
+  --success-soft: rgb(35 97 74 / 0.12);
+  --warn-soft: rgb(196 140 20 / 0.17);
+  --shadow: 0 10px 28px rgb(25 42 58 / 0.09);
+  --lane-a: #dbe3e8;
+  --lane-b: #e9e0db;
+  color-scheme: light;
+}
+
+/* Screen only, so pages printed from the dark theme come out dark on white. */
+@media screen {
   .dark {
-    --tw-bg-opacity: 1;
+    --ground: 16 22 27;
+    --ink: 238 242 245;
+    --graphite: 174 186 196;
+    --ash: 140 154 166;
+    --accent: 238 140 102;
+    --on-accent: 28 15 9;
+    --success: 127 203 168;
+    --warn: 233 190 98;
+
+    --line: rgb(238 242 245 / 0.13);
+    --hover: rgb(238 242 245 / 0.06);
+    --glass: rgb(36 47 56 / 0.62);
+    --glass-edge: rgb(255 255 255 / 0.12);
+    --glass-solid: #1c252c;
+    --field: rgb(12 18 23 / 0.45);
+    --field-line: rgb(238 242 245 / 0.26);
+    --accent-soft: rgb(238 140 102 / 0.14);
+    --success-soft: rgb(127 203 168 / 0.14);
+    --warn-soft: rgb(233 190 98 / 0.14);
+    --shadow: 0 10px 28px rgb(0 0 0 / 0.32);
+    --lane-a: #172027;
+    --lane-b: #1f1b1a;
     color-scheme: dark;
   }
+}
 
-  /* Tabular numbers everywhere - critical for queue counters */
-  .num {
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    background-color: rgb(var(--ground));
+  }
+  body {
+    @apply text-ink font-sans;
+    font-size: 15px;
+    line-height: 1.45;
     font-variant-numeric: tabular-nums;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+  ::placeholder { color: rgb(var(--ash)); opacity: 1; }
+  select option { background: var(--glass-solid); color: rgb(var(--ink)); }
 }
-
-/* ── dark mode semantic remappings ─────────────────────────────────────── */
-.dark .bg-paper   { background-color: #1C1A18 !important; }
-.dark .bg-cream   { background-color: #252220 !important; }
-.dark .bg-ink     { background-color: #F0EBE3 !important; }
-.dark .text-ink   { color: #F0EBE3 !important; }
-.dark .text-graphite { color: #A09890 !important; }
-.dark .text-ash   { color: #5C5854 !important; }
-.dark .border-rule { border-color: #353028 !important; }
-.dark .divide-rule > * + * { border-color: #353028 !important; }
-.dark .bg-rule    { background-color: #353028 !important; }
-
-/* In dark mode bg-ink flips to cream (#F0EBE3) — ALL text on it must be dark.
-   This covers btn-primary, selected service cards, table headers, etc. */
-.dark .bg-ink {
-  color: #171615 !important;
-}
-/* Children with explicit text-paper (incl. opacity variants like text-paper/70)
-   would otherwise stay light on the flipped-light bg — force them dark too.
-   Fixes unreadable text in Smart Staffing, docked messaging bar, chat bubbles. */
-.dark .bg-ink [class*="text-paper"],
-.dark [class*="bg-ink"] [class*="text-paper"],
-.dark .bg-ink.text-paper {
-  color: rgba(23, 22, 21, 0.85) !important;
-}
-/* Light "chip" backgrounds (bg-paper/15) inside a flipped bg-ink card need a
-   dark tint to stay visible. */
-.dark .bg-ink [class*="bg-paper/"] {
-  background-color: rgba(23, 22, 21, 0.08) !important;
-}
-/* btn-primary hover switches to accent (dark red) — text should be light */
-.dark .btn-primary:hover {
-  color: #F0EBE3 !important;
-}
-/* btn-secondary hover: bg flips light so text must be dark */
-.dark .btn-secondary:hover {
-  color: #171615 !important;
-}
-
-/* dark body & html bg */
-.dark body, .dark html { background-color: #1C1A18; color: #F0EBE3; }
 
 @layer components {
-  .hairline {
-    @apply border border-rule;
+  /* ── Surfaces ─────────────────────────────────────────────────────────── */
+  .panel {
+    background: var(--glass);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    backdrop-filter: blur(20px) saturate(1.2);
+    @apply rounded-panel;
+  }
+  .panel-pad { @apply p-4 sm:p-5; }
+  /* Menus and dialogs float over other panels, where blur alone is hard to read. */
+  .popover {
+    background: var(--glass-solid);
+    border: 1px solid var(--field-line);
+    box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
+    @apply rounded-panel;
+  }
+  .tile { @apply bg-field border border-field-line rounded-control; }
+
+  /* ── Page frame ───────────────────────────────────────────────────────── */
+  .page { @apply w-full mx-auto; }
+  .page-title { @apply text-[28px] leading-tight font-semibold tracking-[-0.025em]; }
+  .section-title { @apply text-lg leading-snug font-semibold tracking-[-0.01em]; }
+  .label { @apply text-[13px] font-medium text-graphite; }
+  .link { @apply font-semibold text-accent underline underline-offset-[3px] decoration-1 hover:text-ink; }
+
+  /* ── Controls ─────────────────────────────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-control border
+           text-sm font-semibold leading-none text-center transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center px-6 py-3 bg-ink text-paper
-           font-medium tracking-tight rounded-none transition-all
-           hover:bg-accent hover:translate-y-[-1px] active:translate-y-0
-           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-ink disabled:hover:translate-y-0;
+    @apply btn bg-accent border-accent text-on-accent;
   }
+  .btn-primary:hover:not(:disabled) { filter: brightness(0.92); }
   .btn-secondary {
-    @apply inline-flex items-center justify-center px-6 py-3 bg-transparent
-           text-ink font-medium tracking-tight border border-ink
-           transition-colors hover:bg-ink hover:text-paper;
+    @apply btn bg-field border-field-line text-ink;
   }
+  .btn-secondary:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.55); }
   .btn-danger {
-    @apply inline-flex items-center justify-center px-4 py-2 bg-accent text-paper
-           font-medium tracking-tight transition-colors hover:bg-accent-deep;
+    @apply btn bg-transparent border-accent text-accent;
   }
-  .card {
-    @apply bg-cream hairline p-6;
+  .btn-danger:hover:not(:disabled) { background: var(--accent-soft); }
+  .btn-sm { @apply min-h-[34px] px-3 text-[13px]; }
+  .btn-lg { @apply min-h-[52px] px-6 text-base; }
+  .btn-icon { @apply btn-secondary w-[42px] px-0 shrink-0; }
+  .btn-secondary.popover { background: var(--glass-solid); }
+  .btn-text { @apply inline-flex items-center min-h-[28px] text-[13px] font-semibold text-graphite hover:text-ink disabled:opacity-50; }
+
+  .field {
+    @apply w-full min-h-[42px] rounded-control border border-field-line bg-field px-3 py-2
+           text-[15px] text-ink focus:outline-none focus:border-accent;
+    box-shadow: none;
   }
-  .label {
-    @apply text-xs font-medium tracking-[0.18em] uppercase text-graphite;
+  .field:focus { box-shadow: 0 0 0 1px rgb(var(--accent)); }
+  textarea.field { @apply resize-none leading-normal; }
+  .field-label { @apply block mb-1.5 text-sm font-semibold; }
+  .field-hint { @apply text-[13px] text-graphite; }
+  input[type='checkbox'], input[type='radio'] { accent-color: rgb(var(--accent)); }
+
+  /* A choice that behaves like a radio or a filter tab. */
+  .choice {
+    @apply rounded-control border border-field-line bg-field text-ink text-left transition-colors
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .choice:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.55); }
+  .choice[aria-pressed='true'], .choice[aria-checked='true'] {
+    @apply border-accent bg-accent-soft;
+    box-shadow: inset 0 0 0 1px rgb(var(--accent));
+  }
+
+  /* ── Data ─────────────────────────────────────────────────────────────── */
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-chip px-2 py-1 text-xs font-semibold leading-none whitespace-nowrap
+           bg-hover text-graphite;
+  }
+  .chip-accent  { @apply bg-accent-soft text-accent; }
+  .chip-success { @apply bg-success-soft text-success; }
+  .chip-warn    { @apply bg-warn-soft text-warn; }
+
+  .notice { @apply rounded-control px-4 py-2.5 text-sm font-medium; }
+  .notice-warn    { @apply bg-warn-soft text-warn; }
+  .notice-error   { @apply bg-accent-soft text-accent; }
+  .notice-success { @apply bg-success-soft text-success; }
+
+  /* Figures side by side, split by hairlines however many fit on a row. */
+  .stats { @apply grid overflow-hidden; }
+  .stats > * {
+    @apply px-5 py-4 min-w-0;
+    box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
+  }
+  .stat-value { @apply mt-0.5 text-[32px] leading-tight font-semibold tracking-[-0.03em]; }
+
+  .data-table { @apply w-full text-sm text-left; border-collapse: collapse; }
+  .data-table th { @apply py-2.5 px-3 text-[13px] font-medium text-graphite whitespace-nowrap; }
+  .data-table td { @apply py-2.5 px-3 border-t border-rule align-middle; }
+  .rows > * + * { border-top: 1px solid var(--line); }
+}
+
+.num { font-variant-numeric: tabular-nums; }
+.scrollbar-hide { scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 @media print {
-  @page {
-    margin: 0;
-    size: A4 portrait;
-  }
+  @page { margin: 12mm; size: A4 portrait; }
+  html, body { background: #fff !important; }
+  .panel { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: #ccc; }
 }
-
