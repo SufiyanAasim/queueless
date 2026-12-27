@@ -16,9 +16,16 @@ No app install — everything runs in the browser.
 - Browser notifications at **position 2** ("almost up") and
   **position 1** ("you're next"), even in background tabs.
 - Confetti + sound when your number is called.
+- **Running late?** Tap **Move me back** to let the next three people go
+  first. You keep your number, and you can do this twice.
 - If your token expires, **re-queue** it within 2 hours.
 - If staff refer you to another counter, your token follows you
   automatically — same number, priority at the new counter.
+
+## Urdu
+
+Tap **اردو** in the header to read every customer page in Urdu, and
+**English** to switch back. The choice stays on your device.
 
 ## Other screens
 

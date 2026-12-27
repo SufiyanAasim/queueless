@@ -41,8 +41,8 @@ PRs get preview URLs.
 The production backend image is published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/sufiyanaasim/queueless:v1.6.5
-docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.6.5
+docker pull ghcr.io/sufiyanaasim/queueless:v1.7.0
+docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.7.0
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the
@@ -102,8 +102,8 @@ serves trained predictions (heuristic fallback otherwise).
 | `MONGO_DB` | backend | — | queueless | Atlas database |
 | `MONGO_COLLECTION` | backend | — | queue_events | Analytics event collection |
 | `MONGO_TOKENS_COLLECTION` | backend | — | tokens | Token lifecycle mirror |
-| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | backend | — | — | Token email connection (blank host = disabled) |
-| `SMTP_PORT` / `SMTP_FROM` | backend | — | 587 / noreply@queueless.app | Token email delivery settings |
+| `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | backend | — | — | Token emails and the daily summary (blank host = disabled) |
+| `SMTP_PORT` / `SMTP_FROM` | backend | — | 587 / noreply@queueless.app | Email delivery settings |
 | `FRONTEND_URL` | backend | — | http://localhost:5173 | Links in emails/shares |
 | `AI_PROVIDER` | backend | — | grounded | grounded \| openai \| groq \| openrouter \| ollama \| gemini |
 | `AI_API_KEY` / `AI_MODEL` / `AI_BASE_URL` | backend | LLM mode | — | Provider credentials |

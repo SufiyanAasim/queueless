@@ -4,7 +4,7 @@ How QueueLess versions, names, tags, and ships releases.
 
 ## Semantic versioning
 
-`MAJOR.MINOR.PATCH` — e.g. `1.6.5`
+`MAJOR.MINOR.PATCH` — e.g. `1.7.0`
 
 | Part  | Bump when |
 |-------|-----------|
@@ -34,26 +34,27 @@ Format: **vX.Y.Z · Codename — Milestone**
 | v1.5.5  | Aurora   | Summit    |
 | v1.6.0  | Cosmos   | LAN Connectivity & UI Polish |
 | v1.6.5  | Sirius   | Clarity   |
+| v1.7.0  | Helios   | Voice     |
 
 > **Release status:** v1.0.0 Nova is designated as a pre-release.
 
-Reserved future codenames: Atlas, Helios, Lyra, Vega.
+Reserved future codenames: Atlas, Lyra, Vega.
 
 Display format for release titles:
 
 ```
-🚀 QueueLess v1.6.5
-Codename: Sirius — Clarity
+🚀 QueueLess v1.7.0
+Codename: Helios — Voice
 ```
 
 ## Git tags
 
-Signed annotated tags in the form `vX.Y.Z` only (`v1.6.5`). Never `latest`,
+Signed annotated tags in the form `vX.Y.Z` only (`v1.7.0`). Never `latest`,
 `release1`, `vFinal`, or build-suffixed tags.
 
 ```bash
-git tag -s v1.6.5 -m "QueueLess v1.6.5 — Sirius (Clarity)"
-git push origin v1.6.5
+git tag -s v1.7.0 -m "QueueLess v1.7.0 — Helios (Voice)"
+git push origin v1.7.0
 ```
 
 ## Branch strategy

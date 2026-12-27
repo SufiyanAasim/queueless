@@ -7,14 +7,14 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.6.5-blue)
-[![Container](https://img.shields.io/badge/GHCR-v1.6.5-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
-![Release](https://img.shields.io/badge/release-Sirius%20%E2%80%94%20Clarity-8A2BE2)
+![Version](https://img.shields.io/badge/version-1.7.0-blue)
+[![Container](https://img.shields.io/badge/GHCR-v1.7.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Helios%20%E2%80%94%20Voice-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2020%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-103%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -28,7 +28,7 @@ their number is called. No app download, no accounts for customers.
 ---
 
 **Author:** Mohammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
-**Latest release:** v1.6.5 — Sirius _(Clarity)_
+**Latest release:** v1.7.0 — Helios _(Voice)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -50,6 +50,8 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 - **Live position tracking** — real-time queue position, ETA, and status powered by Firebase WebSocket
 - **Proactive push notifications** — alerted at position 2 ("almost up") and position 1 ("you're next") even in background tabs
 - **Token re-queue** — expired tokens can be re-issued within 2 hours without losing your place history
+- **Running late** — let the next three people go first and keep your number, up to twice per ticket
+- **Urdu interface** — every customer page and the display board, mirrored from right to left
 - **Appointment booking** — pre-book a visit by date, time, and service at `/book`
 - **Confetti + sound alert** — browser celebration when your token is called
 - **Token history** — all tokens ever taken on this device at `/history`
@@ -74,6 +76,7 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 - **Admin accounts** — manage up to 10 admin accounts at `/admin/manage`; bcrypt-hashed passwords
 - **Feedback viewer** — customer ratings and comments with average score; record verbal feedback manually
 - **Settings** — organisation name, city/location, Industry Type, display board message, SLA target, auto-reset time
+- **Daily summary email** — tokens, waits, busiest hour and rating sent to up to five addresses; totals only, no customer names
 - **Admin profile** — edit display name, change password
 
 ### Staff portal (`/staff`)
@@ -87,6 +90,7 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 
 ### Display board (`/display`)
 - Fullscreen TV-optimised view — now-serving token per service, priority section, welcome banner, announcement banner, flash animation on token change, live clock
+- **Voice calls** — each number read aloud in English, Urdu or both, with the voices on the device
 
 ### Intelligent workspace (v1.3.x)
 
@@ -141,7 +145,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (103 tests) |
+| Jest + Supertest | — | Unit and integration tests (120 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -201,6 +205,7 @@ queueless/
 │   │   │   ├── expiry.service.js   # Token expiry sweeper (every 5 min)
 │   │   │   ├── scheduler.service.js# Daily auto-reset scheduler (Asia/Karachi TZ, setInterval)
 │   │   │   ├── appointmentMerge.service.js # Auto-merge confirmed appointments → priority tokens (±5 min)
+│   │   │   ├── summary.service.js  # The day's totals, sent once a day by email
 │   │   │   └── email.service.js    # Nodemailer (optional)
 │   │   ├── controllers/
 │   │   │   ├── admin.controller.js # Queue control, per-service pause, announcements, appointments,
@@ -211,7 +216,7 @@ queueless/
 │   │   ├── routes/
 │   │   │   ├── admin.routes.js     # /admin/* — JWT-protected, admin role
 │   │   │   ├── staff.routes.js     # /staff/* — JWT-protected, staff role
-│   │   │   ├── token.routes.js     # /tokens/* — public (groupSize + requeue)
+│   │   │   ├── token.routes.js     # /tokens/* — public (groupSize, requeue, late)
 │   │   │   └── index.js            # /announcement, /appointments — public reads/posts
 │   │   ├── middleware/
 │   │   │   ├── auth.js             # JWT verification, role + service claim extraction
@@ -261,15 +266,18 @@ queueless/
 │   │   │   └── ui.jsx              # Shared building blocks: pages, fields, chips, icons
 │   │   ├── context/
 │   │   │   ├── AuthContext.jsx     # Admin JWT state + updateUser helper
+│   │   │   ├── LanguageContext.jsx # English or Urdu, text direction
 │   │   │   ├── StaffContext.jsx    # Staff JWT state + updateStaff helper
 │   │   │   └── ThemeContext.jsx    # Dark mode toggle, persisted to localStorage
 │   │   ├── hooks/
 │   │   │   ├── useQueueState.js    # Firebase live — queue/state, public board, announcements
 │   │   │   ├── useAppConfig.js     # Fetches org config (industry, orgName, displayMessage, slaMinutes)
+│   │   │   ├── useVoiceCalls.js    # Reads called numbers aloud on the display board
 │   │   │   ├── usePresence.js      # Reports staff presence through the API
 │   │   │   └── usePushNotification.js
 │   │   ├── services/api.js         # Axios client, JWT interceptors, all API calls
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
+│   │   ├── i18n/ur.js              # Urdu text for the customer pages
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
 │   ├── tailwind.config.js
@@ -516,6 +524,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
+| [v1.7.0](docs/releases/v1.7.0.md) | **Helios** | Voice | Spoken calls on the wall display, Urdu customer pages, running late without losing your number, daily summary email |
 | [v1.6.5](docs/releases/v1.6.5.md) | **Sirius** | Clarity | Private ticket data, steady forecasts on the last 28 days, zero known vulnerabilities, one full-width frame for every page |
 | [v1.6.0](docs/releases/v1.6.0.md) | **Cosmos** | LAN Connectivity & UI Polish | LAN support, interactive UI pass, session expiry, dark-mode fixes, professional repo structure |
 | [v1.5.5](docs/releases/v1.5.5.md) | **Aurora** | Summit | Credits overhaul, documentation refresh, release re-coding |
@@ -533,7 +542,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **103 tests** (Jest + Supertest) covering the
+The backend ships **120 tests** (Jest + Supertest) covering the
 queue engine, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:

@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned direction after **v1.6.5 "Sirius"**. Order and scope may change;
+Planned direction after **v1.7.0 "Helios"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
@@ -20,7 +20,7 @@ items graduate into GitHub milestones when work begins.
   branches/orgs with isolated queues, staff, and analytics.
 - **Deeper ML** — arrival forecasting surfaced on the dashboard,
   anomaly alerts wired into the Notification Center.
-- **Localisation** — Urdu and other language packs for customer-facing
+- **More languages** — further packs beside Urdu for customer-facing
   screens.
 
 ## Long term
@@ -33,6 +33,8 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Voice calls, Urdu customer pages, running late, daily summary email
+  (Helios)
 - ✅ Private ticket data, steady forecasts, updated dependencies, one frame
   for every page (Sirius)
 - ✅ LAN connectivity, interactive UI pass, session expiry, dark-mode

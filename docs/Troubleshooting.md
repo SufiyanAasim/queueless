@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.6.5", ... }
+curl https://<backend>/                  # → { version: "1.7.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -39,6 +39,20 @@ API while the live connection is down, so the queue keeps working.
 
 The public board is built when the backend starts. Redeploy or restart the
 backend, then deploy the database rules.
+
+## The display board does not speak
+
+Browsers stay silent until someone touches the page, so click the screen once
+after it loads. Voice calls use the voices installed on that device. Without
+an Urdu voice the board plays only the chime for Urdu calls. On Windows, look
+under Settings, Time & language, Speech for the voices you can add.
+
+## The daily summary does not arrive
+
+Settings shows a notice when the server has no `SMTP_HOST`. Otherwise use
+**Send today's now** to see the error. On free hosting the server sleeps when
+nobody uses it, and a summary due in that time goes out when it wakes on the
+same day.
 
 ## The forecast ignores my `predictions.json`
 

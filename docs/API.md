@@ -23,6 +23,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}` |
 | GET | `/tokens/:id` | public | Live status: position, ETA, queue state. Never the name or the note |
 | POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h, once per ticket) |
+| POST | `/tokens/:id/late` | public (rate-limited 60/min) | Let up to three waiting people go first → `{passed, token}` (twice per ticket, 409 when nobody is behind) |
 | POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot}` |
 | POST | `/feedback` | public | Rate a served token `{tokenId, rating, comment?}` |
 
@@ -94,7 +95,8 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | PUT | `/admin/admins/:username/role` | superadmin | Change role |
 | DELETE | `/admin/admins/:username` | admin+ | Delete (superadmin protected) |
 | GET/PUT | `/admin/profile` · POST `/admin/change-password` | admin | Own account |
-| GET/PUT | `/admin/config` | admin | Org settings |
+| GET/PUT | `/admin/config` | admin | Org settings, including `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
+| POST | `/admin/summary/send` | admin | Email today's summary now |
 
 ## AI assistant (staff)
 
