@@ -28,6 +28,7 @@ router.post('/auto-mode/stop',          asyncHandler(controller.stopAutoMode));
 
 router.get('/config',                   asyncHandler(controller.getAppConfig));
 router.put('/config',                   asyncHandler(controller.updateAppConfig));
+router.post('/summary/send',           asyncHandler(controller.sendSummary));
 
 router.get('/feedback',                 asyncHandler(controller.getFeedback));
 

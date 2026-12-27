@@ -29,6 +29,7 @@ const refs = {
   presence: () => db.ref('presence'),
   presenceMember: (username) => db.ref(`presence/${username}`),
   appConfig: () => db.ref('config'),
+  dayCount: () => db.ref('dayCount'),
   queues: () => db.ref('queues'),
   queueDef: (id) => db.ref(`queues/${id}`),
   // Messaging — content lives here but is served only via the JWT API (never

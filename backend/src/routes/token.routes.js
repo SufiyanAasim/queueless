@@ -20,5 +20,6 @@ const tokenIdParamSchema = Joi.object({
 router.post('/', validate(takeTokenSchema), asyncHandler(controller.takeToken));
 router.get('/:id', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.getTokenStatus));
 router.post('/:id/requeue', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.requeueToken));
+router.post('/:id/late', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.delayToken));
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const { refs } = require('../config/firebase');
 const queueService = require('./queue.service');
 const autoModeService = require('./autoMode.service');
+const summaryService = require('./summary.service');
 const { localDate, localTime } = require('../utils/localTime');
 
 const INTERVAL_MS = 60 * 1000;
@@ -8,6 +9,7 @@ let timer = null;
 let lastAutoResetDate = null;
 
 async function tick() {
+  await summaryService.sendIfDue().catch(err => console.error('[summary] send failed, trying again later:', err.message));
   try {
     const cfgSnap = await refs.appConfig().once('value');
     const cfg = cfgSnap.val() || {};
@@ -23,6 +25,7 @@ async function tick() {
       // Same order as a manual reset, so auto mode does not keep calling
       // tokens from the new day's queue while the dashboard shows it as off.
       await autoModeService.stopAutoMode();
+      await summaryService.sendIfDue({ beforeReset: true }).catch(err => console.error('[summary]', err.message));
       await queueService.resetQueue();
       console.log('[scheduler] Auto-reset completed.');
     }
@@ -35,7 +38,7 @@ function startScheduler() {
   if (timer) return;
   timer = setInterval(tick, INTERVAL_MS);
   tick();
-  console.log('[scheduler] Auto-reset scheduler started (checks every minute).');
+  console.log('[scheduler] Daily reset and summary scheduler started (checks every minute).');
 }
 
 function stopScheduler() {
