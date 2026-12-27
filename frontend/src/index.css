@@ -69,6 +69,11 @@
     font-variant-numeric: tabular-nums;
   }
   h1, h2, h3 { text-wrap: balance; }
+  /* Urdu letters join up, so they must not be spaced or squeezed. */
+  [lang='ur'] { font-family: 'Instrument Sans', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif; line-height: 1.7; }
+  /* Arabic script looks smaller than Latin at the same size. */
+  html:has([lang='ur'][dir='rtl']) { font-size: 17.5px; }
+  [lang='ur'] * { letter-spacing: 0 !important; }
   :focus-visible {
     outline: 2px solid rgb(var(--accent));
     outline-offset: 2px;
@@ -149,7 +154,7 @@
 
   /* A choice that behaves like a radio or a filter tab. */
   .choice {
-    @apply rounded-control border border-field-line bg-field text-ink text-left transition-colors
+    @apply rounded-control border border-field-line bg-field text-ink text-start transition-colors
            disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .choice:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.55); }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { getServiceLabel } from '../utils/industry.js';
 import { tokenCode } from '../utils/tokens.js';
@@ -17,32 +18,33 @@ function parseTokenId(text) {
 
 export default function Lookup() {
   const cfg = useAppConfig();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [saved] = useState(readSaved);
   const [text, setText] = useState('');
   const id = parseTokenId(text);
 
   return (
-    <SplitPage title="Find my token" sub="Open the token you took on this device, or paste the link you were given.">
+    <SplitPage title={t('Find my token')} sub={t('Open the token you took on this device, or paste the link you were given.')}>
       <div className="panel panel-pad">
         {saved && (
           <div className="flex items-center justify-between gap-4 pb-5 mb-5 border-b border-rule">
             <div>
-              <div className="label">Taken on this device</div>
+              <div className="label">{t('Taken on this device')}</div>
               <div className="text-3xl font-semibold tracking-[-0.03em]">{tokenCode(saved, cfg.industry)}</div>
-              <div className="text-sm text-graphite">{getServiceLabel(saved.service, cfg.industry)}</div>
+              <div className="text-sm text-graphite">{t(getServiceLabel(saved.service, cfg.industry))}</div>
             </div>
-            <Link to={`/token/${saved.id}`} className="btn-primary">Open</Link>
+            <Link to={`/token/${saved.id}`} className="btn-primary">{t('Open')}</Link>
           </div>
         )}
         <form onSubmit={e => { e.preventDefault(); if (id) navigate(`/token/${encodeURIComponent(id)}`); }} className="flex flex-wrap items-end gap-2">
-          <Field label="Token link or ID" className="flex-1 min-w-[240px]">
-            <input value={text} onChange={e => setText(e.target.value)} placeholder="Paste it here" className="field" />
+          <Field label={t('Token link or ID')} className="flex-1 min-w-[240px]">
+            <input value={text} onChange={e => setText(e.target.value)} placeholder={t('Paste it here')} className="field" />
           </Field>
-          <button disabled={!id} className={saved ? 'btn-secondary' : 'btn-primary'}>Find it</button>
+          <button disabled={!id} className={saved ? 'btn-secondary' : 'btn-primary'}>{t('Find it')}</button>
         </form>
       </div>
-      <p className="mt-4 text-sm text-graphite">Older tokens from this device are under <Link to="/history" className="link">My tokens</Link>.</p>
+      <p className="mt-4 text-sm text-graphite">{t('Older tokens from this device are here:')} <Link to="/history" className="link">{t('My tokens')}</Link></p>
     </SplitPage>
   );
 }

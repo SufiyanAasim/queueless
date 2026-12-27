@@ -75,5 +75,6 @@ export function useTokenLive(tokenId) {
   }, [tokenId, number]);
 
   // Right after the id changes, state still describes the previous token.
-  return entry.id === tokenId ? entry : { id: tokenId, token: null, error: null };
+  const current = entry.id === tokenId ? entry : { id: tokenId, token: null, error: null };
+  return { ...current, update: (token) => setEntry({ id: tokenId, token, error: null }) };
 }

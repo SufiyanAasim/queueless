@@ -2,13 +2,8 @@ import { api } from './client.js';
 
 // Organisation config.
 export const apiAdminConfig  = () => api.get('/admin/config').then(r => r.data);
-export const apiUpdateConfig = (industry, orgName, location, displayMessage, slaMinutes, autoResetTime) =>
-  api.put('/admin/config', {
-    industry, orgName, location,
-    displayMessage: displayMessage || null,
-    slaMinutes: slaMinutes || null,
-    autoResetTime: autoResetTime || null,
-  }).then(r => r.data);
+export const apiUpdateConfig = (settings) => api.put('/admin/config', settings).then(r => r.data);
+export const apiSendSummary  = () => api.post('/admin/summary/send').then(r => r.data);
 
 // Admin accounts.
 export const apiListAdmins  = () => api.get('/admin/admins').then(r => r.data);

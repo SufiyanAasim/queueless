@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { apiTakeToken } from '../services/api.js';
 import { useAppConfig, useAppConfigReady } from '../hooks/useAppConfig.js';
 import { useQueueState } from '../hooks/useQueueState.js';
@@ -10,6 +11,7 @@ import { Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 export default function TakeToken() {
   const cfg = useAppConfig();
+  const { t } = useLanguage();
   const ready = useAppConfigReady();
   const { services } = useQueues();
   const { state, tokens, loading, error: liveError } = useQueueState();
@@ -23,7 +25,7 @@ export default function TakeToken() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
-  if (!ready) return <Loading>Loading services</Loading>;
+  if (!ready) return <Loading>{t('Loading services')}</Loading>;
 
   // Worked out on every render, so a choice that is paused or removed while the
   // page is open can never be submitted.
@@ -44,29 +46,29 @@ export default function TakeToken() {
       try { localStorage.setItem('queueless.myToken', JSON.stringify(token)); } catch { /* storage blocked */ }
       navigate(`/token/${token.id}`);
     } catch (err) {
-      setError(err.response?.data?.error || 'Your token could not be issued. Check your connection and try again.');
+      setError(t(err.response?.data?.error || 'Your token could not be issued. Check your connection and try again.'));
       setSubmitting(false);
     }
   };
 
   return (
     <Page>
-      <PageHeader title="What do you need today?" sub="Pick a service to join its queue." />
-      {queuePaused && <Notice className="mb-4">The queue is paused. You can take a token as soon as it opens again.</Notice>}
+      <PageHeader title={t('What do you need today?')} sub={t('Pick a service to join its queue.')} />
+      {queuePaused && <Notice className="mb-4">{t('The queue is paused. You can take a token as soon as it opens again.')}</Notice>}
 
       <form onSubmit={submit} className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] gap-5 items-start">
         <ServicePicker services={serviceWaits(services, Object.values(tokens || {}), cfg)} value={selected?.id} onChange={setPicked} paused={paused} showWaits={Boolean(!loading && !liveError && state)} />
 
         <div className="panel panel-pad space-y-5">
-          <Field label={medical ? 'Patient name' : 'Your name'} hint="Optional. Staff see it next to your number.">
-            <input value={name} onChange={e => setName(e.target.value)} maxLength={100} autoComplete="name" placeholder="Full name" className="field" />
+          <Field label={t(medical ? 'Patient name' : 'Your name')} hint={t('Optional. Staff see it next to your number.')}>
+            <input value={name} onChange={e => setName(e.target.value)} maxLength={100} autoComplete="name" placeholder={t('Full name')} className="field" />
           </Field>
-          <Field label="Email" hint="Optional. We send your number and its link.">
+          <Field label={t('Email')} hint={t('Optional. We send your number and its link.')}>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" className="field" />
           </Field>
           {!medical && (
-            <div role="radiogroup" aria-label="People in your group">
-              <span className="field-label">People in your group</span>
+            <div role="radiogroup" aria-label={t('People in your group')}>
+              <span className="field-label">{t('People in your group')}</span>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map(n => (
                   <button key={n} type="button" role="radio" aria-checked={groupSize === n} onClick={() => setGroupSize(n)} className="choice w-[42px] h-[42px] text-center font-semibold">{n}</button>
@@ -75,19 +77,19 @@ export default function TakeToken() {
             </div>
           )}
           {emergency ? (
-            <Notice tone="error">Emergency tokens are always called first.</Notice>
+            <Notice tone="error">{t('Emergency tokens are always called first.')}</Notice>
           ) : (
             <label className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" checked={priority} onChange={e => setPriority(e.target.checked)} className="w-[18px] h-[18px] mt-0.5 shrink-0" />
               <span>
-                <span className="block text-sm font-semibold">I need priority service</span>
-                <span className="block text-[13px] text-graphite">For elderly, disabled or pregnant customers, or a medical need.</span>
+                <span className="block text-sm font-semibold">{t('I need priority service')}</span>
+                <span className="block text-[13px] text-graphite">{t('For elderly, disabled or pregnant customers, or a medical need.')}</span>
               </span>
             </label>
           )}
           {error && <Notice tone="error">{error}</Notice>}
           <button disabled={submitting || queuePaused || !selected} className="btn-primary btn-lg w-full">
-            {submitting ? 'Getting your token…' : selected ? `Join ${selected.title}` : 'No service is open'}
+            {submitting ? t('Getting your token…') : selected ? t('Join {service}', { service: t(selected.title) }) : t('No service is open')}
           </button>
         </div>
       </form>
