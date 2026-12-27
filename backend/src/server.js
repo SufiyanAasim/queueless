@@ -7,6 +7,7 @@ const expiryService = require('./services/expiry.service');
 const schedulerService = require('./services/scheduler.service');
 const autoModeService = require('./services/autoMode.service');
 const appointmentMergeService = require('./services/appointmentMerge.service');
+const { rebuildBoard } = require('./services/board.service');
 const { registerSubscribers } = require('./events');
 
 async function main() {
@@ -15,6 +16,7 @@ async function main() {
   registerSubscribers();
   await authService.bootstrapAdmin();
   await queueService.ensureInitialized();
+  await rebuildBoard();
   expiryService.startExpirySweep();
   schedulerService.startScheduler();
   appointmentMergeService.startAppointmentMerge();

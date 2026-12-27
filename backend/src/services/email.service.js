@@ -19,6 +19,8 @@ function getTransporter() {
   return transporter;
 }
 
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
 async function sendTokenEmail({ to, token, trackingUrl }) {
   const t = getTransporter();
   if (!t) return;
@@ -68,7 +70,7 @@ async function sendTokenEmail({ to, token, trackingUrl }) {
 
         <tr>
           <td style="padding:40px 40px 16px;text-align:center;">
-            <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:#8A8278;">${serviceLabel}</p>
+            <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:#8A8278;">${escapeHtml(serviceLabel)}</p>
             <p style="margin:0;font-size:96px;font-weight:700;line-height:1;letter-spacing:-0.04em;color:#1A1714;">#${tokenNum}</p>
           </td>
         </tr>

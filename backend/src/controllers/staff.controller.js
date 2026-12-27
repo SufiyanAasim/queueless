@@ -38,16 +38,19 @@ async function callNext(req, res) {
   res.json(result);
 }
 
+/** Staff may only change tokens at their own counter. Admins may change any. */
+async function assertOwnCounter(user, tokenId) {
+  if (user.role !== 'staff') return;
+  const service = await currentService(user);
+  const token = (await refs.token(tokenId).once('value')).val();
+  if (token && token.service !== service) {
+    throw Object.assign(new Error('This token belongs to another counter.'), { statusCode: 403 });
+  }
+}
+
 async function skipToken(req, res) {
   const { tokenId } = req.params;
-  // Staff may only mark no-shows at their own counter.
-  if (req.user.role === 'staff') {
-    const service = await currentService(req.user);
-    const token = (await refs.token(tokenId).once('value')).val();
-    if (token && token.service !== service) {
-      throw Object.assign(new Error('This token belongs to another counter.'), { statusCode: 403 });
-    }
-  }
+  await assertOwnCounter(req.user, tokenId);
   res.json(await queueService.skipToken(tokenId));
 }
 
@@ -63,13 +66,14 @@ async function updateProfile(req, res) {
 
 async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
-  await staffService.changeStaffPassword(req.user.sub, currentPassword, newPassword);
-  res.json({ message: 'Password updated successfully.' });
+  const token = await staffService.changeStaffPassword(req.user.sub, currentPassword, newPassword);
+  res.json({ message: 'Password updated successfully.', token });
 }
 
 async function referToken(req, res) {
   const { tokenId } = req.params;
   const { toService, reason } = req.body || {};
+  await assertOwnCounter(req.user, tokenId);
   const result = await queueService.referToken(tokenId, {
     toService,
     reason: reason || null,
@@ -81,10 +85,16 @@ async function referToken(req, res) {
 async function setTokenNote(req, res) {
   const { tokenId } = req.params;
   const { note } = req.body;
+  await assertOwnCounter(req.user, tokenId);
   const snap = await refs.token(tokenId).once('value');
   if (!snap.exists()) throw Object.assign(new Error('Token not found.'), { statusCode: 404 });
   await refs.token(tokenId).update({ note: note?.trim() || null });
   res.json({ message: 'Note saved.' });
 }
 
-module.exports = { login, loginPin, getQueue, callNext, getProfile, updateProfile, changePassword, setTokenNote, referToken, skipToken };
+async function presence(req, res) {
+  await staffService.setPresence(req.user.sub, req.user.service, req.body?.online !== false);
+  res.status(204).end();
+}
+
+module.exports = { presence, login, loginPin, getQueue, callNext, getProfile, updateProfile, changePassword, setTokenNote, referToken, skipToken };

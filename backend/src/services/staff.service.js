@@ -3,8 +3,17 @@ const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const { refs } = require('../config/firebase');
 const { isSafeKey, parseUsername, parsePassword } = require('../utils/account');
+const { forgetSession, nowInSeconds } = require('./session.service');
 
 const BCRYPT_ROUNDS = 10;
+// Staff screens report in every 45 seconds. Two missed reports means offline.
+const ONLINE_MS = 100 * 1000;
+
+const signStaff = (account, expiresIn = config.jwt.expiresIn) => jwt.sign(
+  { sub: account.username, role: 'staff', service: account.service, displayName: account.displayName },
+  config.jwt.secret,
+  { expiresIn }
+);
 
 async function createStaff({ username: rawUsername, password, service: rawService, displayName, pin: rawPin }) {
   const username = parseUsername(rawUsername);
@@ -58,11 +67,7 @@ async function loginByPin(rawPin) {
   const account = await findByPin(pin);
   if (!account) throw Object.assign(new Error('Invalid PIN.'), { statusCode: 401 });
 
-  const token = jwt.sign(
-    { sub: account.username, role: 'staff', service: account.service, displayName: account.displayName },
-    config.jwt.secret,
-    { expiresIn: '12h' }
-  );
+  const token = signStaff(account, '12h');
   return {
     token,
     user: { username: account.username, role: 'staff', service: account.service, displayName: account.displayName },
@@ -88,11 +93,7 @@ async function loginStaff(rawUsername, rawPassword) {
     throw err;
   }
 
-  const token = jwt.sign(
-    { sub: username, role: 'staff', service: account.service, displayName: account.displayName },
-    config.jwt.secret,
-    { expiresIn: config.jwt.expiresIn }
-  );
+  const token = signStaff(account);
 
   return {
     token,
@@ -108,12 +109,20 @@ async function listStaff() {
   ]);
   const all = staffSnap.val() || {};
   const presence = presenceSnap.val() || {};
-  return Object.values(all).map(({ passwordHash, pinHash, ...rest }) => ({
-    ...rest,
-    hasPin: !!pinHash,
-    online: presence[rest.username]?.online || false,
-    lastSeen: presence[rest.username]?.lastSeen || null,
-  }));
+  return Object.values(all).map(({ passwordHash, pinHash, sessionsValidFrom, ...rest }) => {
+    const seen = presence[rest.username];
+    return {
+      ...rest,
+      hasPin: !!pinHash,
+      online: Boolean(seen?.online && Date.now() - seen.lastSeen < ONLINE_MS),
+      lastSeen: seen?.lastSeen || null,
+    };
+  });
+}
+
+/** Written here and not by the browser, so nobody can fake who is at work. */
+async function setPresence(username, service, online) {
+  await refs.presenceMember(username).set({ username, service: service || null, online: Boolean(online), lastSeen: Date.now() });
 }
 
 async function deleteStaff(username) {
@@ -121,6 +130,7 @@ async function deleteStaff(username) {
     refs.staffMember(username).remove(),
     refs.presenceMember(username).remove(),
   ]);
+  forgetSession('staff', username);
 }
 
 async function assignStaffToQueue(username, service) {
@@ -129,6 +139,7 @@ async function assignStaffToQueue(username, service) {
   const snap = await refs.staffMember(username).once('value');
   if (!snap.exists()) throw Object.assign(new Error('Staff account not found.'), { statusCode: 404 });
   await refs.staffMember(username).update({ service: svc });
+  forgetSession('staff', username);
   return { username, service: svc };
 }
 
@@ -165,7 +176,10 @@ async function changeStaffPassword(username, currentPassword, newPassword) {
   if (!ok) throw Object.assign(new Error('Current password is incorrect.'), { statusCode: 400 });
   parsePassword(newPassword, 'New password');
   const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-  await refs.staffMember(username).update({ passwordHash });
+  // Signs out every other device; this one carries on with the new token.
+  await refs.staffMember(username).update({ passwordHash, sessionsValidFrom: nowInSeconds() });
+  forgetSession('staff', username);
+  return signStaff(account);
 }
 
-module.exports = { createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, getCurrentService };
+module.exports = { setPresence, createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, getCurrentService };

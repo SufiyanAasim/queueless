@@ -36,4 +36,14 @@ function parsePassword(value, label = 'Password') {
   return value;
 }
 
-module.exports = { isSafeKey, parseUsername, parsePassword, badRequest };
+/**
+ * Reject ids that are not a single database key. Express decodes %2F, so an
+ * unchecked id could otherwise reach a different part of the database.
+ */
+function guardParams(router, ...names) {
+  names.forEach(name => router.param(name, (req, res, next, value) => {
+    next(isSafeKey(value) ? undefined : badRequest('That id is not valid.'));
+  }));
+}
+
+module.exports = { guardParams, isSafeKey, parseUsername, parsePassword, badRequest };

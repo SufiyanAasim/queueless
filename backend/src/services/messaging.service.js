@@ -4,7 +4,7 @@
  * Security model (no Firebase Auth in this app): message CONTENT is stored in
  * RTDB but is **never client-readable** — it is served only through the JWT API
  * after a server-side membership check, written via the Admin SDK. Real-time is
- * delivered by bumping a content-free `messageSignals/$id` node that clients may
+ * delivered by bumping one content-free `signals/messages` node that clients may
  * subscribe to; on a bump they refetch via the authorized API. This keeps the
  * existing architecture and security intact while enabling 1:1 and group chat.
  */
@@ -62,7 +62,7 @@ async function createConversation({ type = 'group', name = null, members = [], c
     createdAt: Date.now(),
   };
   await refs.conversationMeta(id).set(meta);
-  await refs.messageSignal(id).set({ updatedAt: Date.now() });
+  await refs.messageSignal().set({ updatedAt: Date.now() });
   return { ...meta, members: keys };
 }
 
@@ -116,7 +116,7 @@ async function sendMessage(id, sender, senderName, text, attachment) {
   // The sender has implicitly read up to their own message.
   await refs.conversationRead(id, sender).set(message.createdAt);
   // Content-free real-time trigger (safe to be client-readable).
-  await refs.messageSignal(id).set({ updatedAt: message.createdAt });
+  await refs.messageSignal().set({ updatedAt: message.createdAt });
   emit(EVENTS.MESSAGE_SENT, {
     conversationId: id,
     sender,
@@ -133,7 +133,7 @@ async function markConversationRead(id, username) {
   const now = Date.now();
   await refs.conversationRead(id, username).set(now);
   // Bump the signal so other members' "seen" state updates in real time.
-  await refs.messageSignal(id).set({ updatedAt: now });
+  await refs.messageSignal().set({ updatedAt: now });
   return { ok: true, readAt: now };
 }
 
@@ -155,7 +155,7 @@ async function toggleReaction(id, mid, username, emoji) {
   else delete reactions[e];
 
   await refs.conversationMessage(id, mid).update({ reactions });
-  await refs.messageSignal(id).set({ updatedAt: Date.now() });
+  await refs.messageSignal().set({ updatedAt: Date.now() });
   return { messageId: mid, reactions };
 }
 

@@ -7,6 +7,7 @@ const analyticsService = require('../services/analytics.service');
 const predictionService = require('../services/prediction.service');
 const auditService = require('../services/audit.service');
 const authService = require('../services/auth.service');
+const { forgetSession } = require('../services/session.service');
 const { parseUsername, parsePassword } = require('../utils/account');
 const { refs } = require('../config/firebase');
 const path = require('path');
@@ -224,8 +225,8 @@ async function referToken(req, res) {
 
 async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
-  await authService.changePassword(req.user.sub, currentPassword, newPassword);
-  res.json({ message: 'Password updated successfully.' });
+  const token = await authService.changePassword(req.user.sub, currentPassword, newPassword);
+  res.json({ message: 'Password updated successfully.', token });
 }
 
 async function getProfile(req, res) {
@@ -396,6 +397,7 @@ async function deleteAdmin(req, res) {
     throw Object.assign(new Error('Only a superadmin can remove a superadmin account.'), { statusCode: 403 });
   }
   await refs.admin(username).remove();
+  forgetSession('admin', username);
   auditService.record({ actor: req.user.sub, action: 'admin.deleted', target: username });
   res.json({ message: `Admin "${username}" deleted.` });
 }
@@ -414,6 +416,7 @@ async function setAdminRole(req, res) {
     throw Object.assign(new Error(`Admin "${username}" not found.`), { statusCode: 404 });
   }
   await refs.admin(username).update({ role });
+  forgetSession('admin', username);
   auditService.record({ actor: req.user.sub, action: 'admin.role_changed', target: username, meta: { role } });
   res.json({ username, role });
 }

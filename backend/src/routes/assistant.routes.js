@@ -1,9 +1,11 @@
 const router = require('express').Router();
+const { guardParams } = require('../utils/account');
 const rateLimit = require('express-rate-limit');
 const asyncHandler = require('../utils/asyncHandler');
 const { requireStaff } = require('../middleware/auth'); // admin OR staff
 const c = require('../controllers/assistant.controller');
 
+guardParams(router, 'id');
 router.use(requireStaff);
 
 // Cap assistant questions per user to limit LLM spam / cost. Keyed by username
