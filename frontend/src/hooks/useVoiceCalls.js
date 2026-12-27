@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { translate } from '../context/LanguageContext.jsx';
-import { tokenCode } from '../utils/tokens.js';
+import { announcedAt, deskName, tokenCode } from '../utils/tokens.js';
 import { playChime } from '../utils/sound.js';
 
 const KEY = 'queueless.voice';
@@ -12,7 +12,9 @@ const voiceFor = (lang) => synth?.getVoices().find(v => v.lang.toLowerCase().sta
 /** "G-041" is read as "G, 41". */
 function sentence(token, label, lang, industry) {
   const code = `${tokenCode(token, industry).split('-')[0]}, ${token.number}`;
-  return translate(lang, 'Token {code}. Please go to {service}.', { code, service: translate(lang, label) });
+  const t = (text, vars) => translate(lang, text, vars);
+  const place = [t(label), token.desk && deskName(token.desk, t)].filter(Boolean).join(t(', '));
+  return t('Token {code}. Please go to {service}.', { code, service: place });
 }
 
 function say(text, lang) {
@@ -48,14 +50,14 @@ export function useVoiceCalls({ called, labelOf, industry, ready }) {
     };
   }, []);
 
-  const keys = called.map(t => `${t.id}:${t.calledAt}`).sort().join('|');
+  const keys = called.map(t => `${t.id}:${announcedAt(t)}`).sort().join('|');
   useEffect(() => {
     if (!ready) return;
     const before = seen.current;
     seen.current = new Set(keys ? keys.split('|') : []);
     // Numbers already up when the screen starts are not news.
     if (!before || choice === 'off' || !synth) return;
-    const fresh = called.filter(t => !before.has(`${t.id}:${t.calledAt}`)).sort((a, b) => a.calledAt - b.calledAt);
+    const fresh = called.filter(t => !before.has(`${t.id}:${announcedAt(t)}`)).sort((a, b) => announcedAt(a) - announcedAt(b));
     if (!fresh.length) return;
     playChime();
     const langs = (choice === 'both' ? ['en', 'ur'] : [choice]).filter(voiceFor);

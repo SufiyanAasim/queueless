@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useQueues } from '../hooks/useQueues.js';
-import { apiListStaff, apiCreateStaff, apiDeleteStaff, apiAssignStaffQueue } from '../services/api.js';
+import { apiListStaff, apiCreateStaff, apiDeleteStaff, apiAssignStaffDesk, apiAssignStaffQueue } from '../services/api.js';
 import { apiError } from '../utils/tokens.js';
+import DeskField from '../components/DeskField.jsx';
 import { Chip, Empty, Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 const EMPTY = { username: '', password: '', displayName: '', service: '', pin: '' };
@@ -72,8 +73,8 @@ export default function AdminStaff() {
           <Empty title="No staff yet">Add the first person who works at a counter.</Empty>
         ) : (
           <div className="panel overflow-x-auto">
-            <table className="data-table min-w-[620px]">
-              <thead><tr><th className="!pl-5">Name</th><th>Counter</th><th>Status</th><th>Kiosk PIN</th><th /></tr></thead>
+            <table className="data-table min-w-[700px]">
+              <thead><tr><th className="!pl-5">Name</th><th>Counter</th><th>Desk</th><th>Status</th><th>Kiosk PIN</th><th /></tr></thead>
               <tbody>
                 {members.map(m => (
                   <tr key={m.username}>
@@ -83,6 +84,12 @@ export default function AdminStaff() {
                         {!services.some(s => s.id === m.service) && <option value={m.service || ''}>{m.service ? labelOf(m.service) : 'None'}</option>}
                         {services.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
                       </select>
+                    </td>
+                    <td>
+                      <DeskField
+                        value={m.desk} label={`Desk for ${m.displayName || m.username}`} onError={setError} className="!w-24 !min-h-[36px] !py-1 !text-sm"
+                        save={async (desk) => { await apiAssignStaffDesk(m.username, desk); setMembers(list => list.map(x => (x.username === m.username ? { ...x, desk } : x))); }}
+                      />
                     </td>
                     <td>{m.online ? <Chip tone="success">Online</Chip> : <Chip>Offline</Chip>}</td>
                     <td className="text-graphite">{m.hasPin ? 'Set' : 'Not set'}</td>

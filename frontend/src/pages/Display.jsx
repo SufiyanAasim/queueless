@@ -3,7 +3,8 @@ import { useLanguage } from '../context/LanguageContext.jsx';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
-import { isPriorityTier, latestCalled, tokenCode, withStranded } from '../utils/tokens.js';
+import { announcedAt, calledFor, deskName, isPriorityTier, latestCalled, tokenCode, withStranded } from '../utils/tokens.js';
+import { minutesToClose } from '../utils/availability.js';
 import { useVoiceCalls, VOICE_CHOICES } from '../hooks/useVoiceCalls.js';
 import LanguageButton from '../components/LanguageButton.jsx';
 import { useNow } from '../components/LiveTimer.jsx';
@@ -45,7 +46,7 @@ export default function Display() {
   const voice = useVoiceCalls({ called: list.filter(o => o.status === 'called'), labelOf, industry: cfg.industry, ready: !loading && known });
 
   // Pulse on a new call, but not for the one already up when the screen starts.
-  const callKey = latest ? `${latest.id}:${latest.calledAt}` : '';
+  const callKey = latest ? `${latest.id}:${announcedAt(latest)}` : '';
   useEffect(() => {
     if (loading) return undefined;
     const isNew = seen.current !== null && callKey && callKey !== seen.current;
@@ -56,6 +57,8 @@ export default function Display() {
     return () => clearTimeout(id);
   }, [callKey, loading]);
 
+  // Other desks working on the same line as the number on screen.
+  const beside = latest ? calledFor(list, latest.service).filter(o => o.id !== latest.id) : [];
   const others = services.filter(s => s.id !== latest?.service);
   const dense = others.length > 6;
 
@@ -85,12 +88,23 @@ export default function Display() {
       </header>
 
       <main className="flex-1 grid lg:grid-cols-[1.45fr_1fr] gap-4 min-h-0">
-        <section aria-live="polite" className={`panel p-6 lg:p-10 flex flex-col justify-center ${flash && flash === callKey ? 'animate-called' : ''}`}>
+        <section aria-live="polite" className={`panel p-6 lg:px-10 lg:py-6 flex flex-col justify-center ${flash && flash === callKey ? 'animate-called' : ''}`}>
           {latest ? (
             <>
               <div className="text-xl lg:text-3xl font-medium text-graphite">{t('Now serving')}</div>
-              <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: 'clamp(5rem, 17vw, 21rem)' }}>{tokenCode(latest, cfg.industry)}</div>
-              <div className="mt-4 text-2xl lg:text-5xl font-semibold tracking-[-0.025em]">{t('Please go to {service}', { service: t(labelOf(latest.service)) })}</div>
+              <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: `clamp(5rem, min(17vw, ${beside.length ? 27 : latest.desk ? 34 : 42}vh), 21rem)` }}>{tokenCode(latest, cfg.industry)}</div>
+              <div className="mt-4 text-2xl lg:text-5xl leading-snug font-semibold tracking-[-0.025em]">{t('Please go to {service}', { service: t(labelOf(latest.service)) })}</div>
+              {latest.desk && <div className="mt-4 self-start rounded-panel bg-accent text-on-accent px-6 py-3 text-3xl lg:text-5xl leading-tight font-semibold tracking-[-0.03em]"><bdi>{deskName(latest.desk, t)}</bdi></div>}
+              {beside.length > 0 && (
+                <ul className="mt-6 pt-5 border-t border-rule flex flex-wrap gap-x-12 gap-y-4">
+                  {beside.slice(-5).map(o => (
+                    <li key={o.id}>
+                      <div className="text-3xl lg:text-5xl leading-tight font-semibold tracking-[-0.04em]">{tokenCode(o, cfg.industry)}</div>
+                      <div className="text-lg lg:text-xl text-graphite"><bdi>{o.desk ? deskName(o.desk, t) : t('At the counter')}</bdi></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <>
@@ -103,17 +117,18 @@ export default function Display() {
         <section aria-label={t('Other counters')} className="panel overflow-hidden flex flex-col">
           <ul className={`flex-1 grid auto-rows-fr ${dense ? 'sm:grid-cols-2' : ''}`}>
             {others.map(s => {
-              const called = list.find(t => t.status === 'called' && t.service === s.id);
+              const here = calledFor(list, s.id);
+              const called = here[here.length - 1];
               const count = waiting.filter(t => t.service === s.id).length;
-              const closed = state?.pausedServices?.includes(s.id);
+              const closed = state?.pausedServices?.includes(s.id) ? 'Paused' : minutesToClose(s.workingHours) === 0 ? 'Closed' : null;
               return (
                 <li key={s.id} className={`px-5 py-3 border-b border-rule ${dense ? '' : 'flex items-center justify-between gap-4'}`}>
                   <div className="min-w-0">
                     <div className="text-lg lg:text-xl font-semibold truncate">{t(s.title)}</div>
-                    <div className="text-graphite">{!known ? '\u00a0' : closed ? t('Paused') : count ? t('{n} waiting', { n: count }) : t('No wait')}</div>
+                    <div className="text-graphite">{!known ? '\u00a0' : closed && !count ? t(closed) : count ? t('{n} waiting', { n: count }) : t('No wait')}{here.length > 1 && `${t(', ')}${t('{n} desks', { n: here.length })}`}{here.length === 1 && called.desk && <>{t(', ')}<bdi>{deskName(called.desk, t)}</bdi></>}</div>
                   </div>
                   <div className={`font-semibold tracking-[-0.04em] leading-tight ${dense ? 'text-3xl' : 'text-4xl lg:text-5xl'} ${called ? '' : 'text-ash'}`}>
-                    {called ? tokenCode(called, cfg.industry) : known ? t('Free') : '\u00a0'}
+                    {called ? tokenCode(called, cfg.industry) : !known ? '\u00a0' : closed ? '' : t('Free')}
                   </div>
                 </li>
               );

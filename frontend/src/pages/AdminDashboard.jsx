@@ -6,11 +6,12 @@ import { useLiveQueue } from '../hooks/useLiveQueue.js';
 import { useQueues } from '../hooks/useQueues.js';
 import {
   apiActiveQueue, apiCallNext, apiCallNextPriority, apiPause, apiPauseService, apiReferToken,
-  apiReset, apiResume, apiResumeService, apiSetAdminTokenNote, apiSkipToken,
+  apiReset, apiResume, apiResumeService, apiSetAdminTokenNote, apiSkipToken, apiTokenAction,
 } from '../services/api.js';
 import {
-  apiError, clockTime, compareTokens, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitedFor, waitingFor, withStranded,
+  apiError, calledFor, clockTime, compareTokens, deskName, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitedFor, waitingFor, withStranded,
 } from '../utils/tokens.js';
+import { minutesToClose } from '../utils/availability.js';
 import AnnouncementPanel from '../components/AnnouncementPanel.jsx';
 import AutoModePanel from '../components/AutoModePanel.jsx';
 import LiveTimer, { useNow } from '../components/LiveTimer.jsx';
@@ -66,7 +67,8 @@ export default function AdminDashboard() {
     finally { setBusy(null); }
   };
 
-  const callCounter = (id) => run(`call:${id}`, () => apiCallNext(id, user.username));
+  const callCounter = (id, desk) => run(`call:${id}:${desk ?? ''}`, () => apiCallNext(id, user.username, desk));
+  const act = (action, t) => run(`${action}:${t.id}`, () => apiTokenAction(action, t.id));
   const noShow = (t) => run(`skip:${t.id}`, () => apiSkipToken(t.id), `Mark ${code(t)} as a no-show?`);
 
   const q = query.trim().toLowerCase();
@@ -75,8 +77,10 @@ export default function AdminDashboard() {
     : overdueOnly ? overdue : null;
 
   const counter = services.find(s => s.id === picked) || services[0];
-  const line = counter ? waitingFor(tokens, counter.id) : [];
-  const atCounter = counter && tokens.find(t => t.status === 'called' && t.service === counter.id);
+  const line = counter ? waitingFor(tokens, counter.id, cfg, state) : [];
+  const atDesks = counter ? calledFor(tokens, counter.id) : [];
+  // The server refuses a regular call while priority customers wait anywhere, unless they take turns.
+  const blockedFor = (own) => !cfg.priorityRatio && priority.length > 0 && own[0] && !isPriorityTier(own[0]);
   const counterPaused = counter && pausedServices.includes(counter.id);
   const isQuiet = (s) => s.id !== counter?.id && !pausedServices.includes(s.id)
     && !tokens.some(t => t.service === s.id && ['called', 'waiting'].includes(t.status));
@@ -85,7 +89,7 @@ export default function AdminDashboard() {
 
   return (
     <Page>
-      <PageHeader title="Queue control" sub={loading ? 'Connecting' : `${paused ? 'Paused' : 'Running'}, ${active.filter(s => !pausedServices.includes(s.id)).length} of ${active.length} counters open`}>
+      <PageHeader title="Queue control" sub={loading ? 'Connecting' : `${paused ? 'Paused' : 'Running'}, ${active.filter(s => !pausedServices.includes(s.id) && minutesToClose(s.workingHours) !== 0).length} of ${active.length} counters open`}>
         <div className="relative">
           <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-graphite" />
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Find a token" placeholder="Find a token or name" className="field !pl-9 w-56" />
@@ -109,7 +113,7 @@ export default function AdminDashboard() {
           </div>
           {found.length === 0 ? <p className="px-5 pb-5 text-sm text-graphite">No tokens to show.</p> : (
             <ul className="rows border-t border-rule max-h-[420px] overflow-y-auto">
-              {found.map(t => <FoundToken key={t.id} token={t} code={code(t)} service={labelOf(t.service)} now={now} onSaved={refresh} />)}
+              {found.map(t => <FoundToken key={t.id} onReturn={() => act('return', t)} token={t} code={code(t)} service={labelOf(t.service)} now={now} onSaved={refresh} />)}
             </ul>
           )}
         </section>
@@ -119,7 +123,7 @@ export default function AdminDashboard() {
         <div><Stat label="Waiting" value={waiting.length} hint={waiting.length ? `Longest ${waitedFor(waiting.reduce((a, b) => (a.issuedAt < b.issuedAt ? a : b)), now)}` : 'Nobody in line'} /></div>
         <div><Stat label="Last called" value={serving ? code(serving) : 'None'} hint={serving && `${labelOf(serving.service)}, ${clockTime(serving.calledAt)}`} accent={Boolean(serving)} /></div>
         <div><Stat label="Served today" value={served} hint={<Link to="/admin/analytics" className="hover:text-ink underline underline-offset-[3px]">See analytics</Link>} /></div>
-        <div><Stat label="Priority waiting" value={priority.length} hint={priority.length ? 'Called before everyone else' : 'None'} /></div>
+        <div><Stat label="Priority waiting" value={priority.length} hint={priority.length ? (cfg.priorityRatio ? `Taking turns, ${cfg.priorityRatio} then a regular one` : 'Called before everyone else') : 'None'} /></div>
       </div>
 
       {overdue.length > 0 && !overdueOnly && (
@@ -143,11 +147,12 @@ export default function AdminDashboard() {
             </div>
             <ul className="rows md:border-t border-rule">
               {listed.map(s => {
-                const own = waitingFor(tokens, s.id);
-                const called = tokens.find(t => t.status === 'called' && t.service === s.id);
+                const own = waitingFor(tokens, s.id, cfg, state);
+                const here = calledFor(tokens, s.id);
+                const called = here[here.length - 1];
+                const several = here.length > 1;
                 const closed = pausedServices.includes(s.id);
-                // The server refuses a regular call while priority customers wait anywhere.
-                const blocked = priority.length > 0 && own[0] && !isPriorityTier(own[0]);
+                const blocked = blockedFor(own);
                 const oldest = own.length ? own.reduce((a, b) => (a.issuedAt < b.issuedAt ? a : b)) : null;
                 const selected = counter?.id === s.id;
                 return (
@@ -156,23 +161,25 @@ export default function AdminDashboard() {
                       <span className="block font-semibold leading-tight">{s.title}</span>
                       <span className="block text-[13px] text-graphite truncate">
                         <span className="md:hidden">{called ? `Serving ${code(called)}, ` : ''}{own.length} waiting</span>
-                        <span className="hidden md:inline">{closed ? 'Paused' : s.desc}</span>
+                        <span className="hidden md:inline">{closed ? 'Paused' : minutesToClose(s.workingHours) === 0 ? `Closed, opens at ${s.workingHours.open}` : s.desc}</span>
                       </span>
                     </button>
                     <span className="hidden md:block">
-                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span><LiveTimer since={called.calledAt} className="text-[13px] text-graphite" /></> : <span className="text-graphite text-sm">Free</span>}
+                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span>{several ? <span className="text-[13px] text-graphite">{here.length} desks</span> : <LiveTimer since={called.calledAt} className="text-[13px] text-graphite" />}</> : <span className="text-graphite text-sm">Free</span>}
                     </span>
                     <span className="hidden md:block font-medium">{own[0] ? code(own[0]) : <span className="text-graphite text-sm">None</span>}</span>
                     <span className="hidden md:block text-right font-semibold">{own.length}</span>
                     <span className={`hidden md:block pl-3 text-sm ${oldest && overdue.includes(oldest) ? 'text-warn font-semibold' : ''}`}>{oldest ? waitedFor(oldest, now) : ''}</span>
                     {closed ? (
                       <button onClick={() => run(`pause:${s.id}`, () => apiResumeService(s.id))} disabled={busy !== null} className="btn-secondary btn-sm">Resume</button>
+                    ) : several ? (
+                      <button onClick={() => { setPicked(s.id); setShowAll(false); }} className="btn-secondary btn-sm">See desks</button>
                     ) : (
                       <button
                         onClick={() => callCounter(s.id)} disabled={busy !== null || paused || blocked || (!own.length && !called)}
                         title={blocked ? 'Priority customers are called first' : undefined} className="btn-secondary btn-sm"
                       >
-                        {busy === `call:${s.id}` ? 'Working…' : blocked ? 'Priority first' : called && !own.length ? 'Finish' : 'Call next'}
+                        {busy === `call:${s.id}:` ? 'Working…' : blocked ? 'Priority first' : called && !own.length ? 'Finish' : 'Call next'}
                       </button>
                     )}
                   </li>
@@ -195,25 +202,14 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
-              {atCounter && (
-                <div className="mt-3 pb-4 mb-4 border-b border-rule space-y-4">
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <span className="text-5xl font-semibold tracking-[-0.045em] text-accent">{code(atCounter)}</span>
-                    <span className="flex-1 min-w-[160px]">
-                      <span className="flex items-center gap-2 font-semibold">{atCounter.patientName || 'No name given'} <TierChip token={atCounter} /></span>
-                      <span className="block text-sm text-graphite">
-                        Called {clockTime(atCounter.calledAt)}, waited {formatMinutes((atCounter.calledAt - atCounter.issuedAt) / 1000)}{atCounter.groupSize > 1 && `, group of ${atCounter.groupSize}`}
-                      </span>
-                      {atCounter.referralReason && <span className="block text-sm text-graphite">Referred: {atCounter.referralReason}</span>}
-                    </span>
-                    <button onClick={() => noShow(atCounter)} disabled={busy !== null} className="btn-danger btn-sm">No show</button>
-                  </div>
-                  <ReferForm
-                    key={atCounter.id} busy={busy === 'refer'} options={active.filter(s => s.id !== counter.id && !pausedServices.includes(s.id))}
-                    onRefer={(to, reason) => run('refer', () => apiReferToken(atCounter.id, to, reason))}
-                  />
-                </div>
-              )}
+              {atDesks.map(o => (
+                <DeskCard
+                  key={o.id} token={o} code={code(o)} busy={busy} next={line[0] && code(line[0])} blocked={blockedFor(line)} paused={paused || counterPaused}
+                  options={active.filter(s => s.id !== counter.id && !pausedServices.includes(s.id))}
+                  onCall={() => callCounter(counter.id, o.desk ?? null)} onAct={(action) => act(action, o)} onNoShow={() => noShow(o)}
+                  onRefer={(to, reason) => run('refer', () => apiReferToken(o.id, to, reason))}
+                />
+              ))}
 
               {line.length === 0 ? (
                 <p className="mt-2 text-sm text-graphite">Nobody is waiting here.</p>
@@ -253,7 +249,35 @@ export default function AdminDashboard() {
   );
 }
 
-function FoundToken({ token, code, service, now, onSaved }) {
+/** One customer at a desk, with everything an admin can do about them. */
+function DeskCard({ token, code, busy, next, blocked, paused, options, onCall, onAct, onNoShow, onRefer }) {
+  const [referring, setReferring] = useState(false);
+  const off = busy !== null;
+  return (
+    <div className="mt-3 pb-4 mb-4 border-b border-rule">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <span className="text-5xl font-semibold tracking-[-0.045em] text-accent">{code}</span>
+        <span className="flex-1 min-w-[160px]">
+          <span className="flex items-center gap-2 font-semibold">{token.patientName || 'No name given'} <TierChip token={token} /></span>
+          <span className="block text-sm text-graphite">
+            {token.desk && `${deskName(token.desk)}, `}{token.desk ? 'called' : 'Called'} {clockTime(token.calledAt)}, waited {formatMinutes((token.calledAt - token.issuedAt) / 1000)}{token.groupSize > 1 && `, group of ${token.groupSize}`}
+          </span>
+          {token.referralReason && <span className="block text-sm text-graphite">Referred: {token.referralReason}</span>}
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {next && !paused && <button onClick={onCall} disabled={off || blocked} title={blocked ? 'Priority customers are called first' : undefined} className="btn-secondary btn-sm">Finish and call {next}</button>}
+        <button onClick={() => onAct('finish')} disabled={off} className="btn-secondary btn-sm">Finish</button>
+        <button onClick={() => onAct('recall')} disabled={off} className="btn-secondary btn-sm">Call again</button>
+        {options.length > 0 && <button onClick={() => setReferring(v => !v)} aria-expanded={referring} className="btn-secondary btn-sm">Refer</button>}
+        <button onClick={onNoShow} disabled={off} className="btn-danger btn-sm">No show</button>
+      </div>
+      {referring && <div className="mt-4"><ReferForm busy={busy === 'refer'} options={options} onRefer={onRefer} /></div>}
+    </div>
+  );
+}
+
+function FoundToken({ token, code, service, now, onSaved, onReturn }) {
   const [editing, setEditing] = useState(false);
   return (
     <li className="px-5 py-3">
@@ -266,6 +290,7 @@ function FoundToken({ token, code, service, now, onSaved }) {
         </span>
         <TierChip token={token} />
         <TokenStatus status={token.status} />
+        {token.status === 'expired' && token.skippedAt && !token.requeued && <button onClick={onReturn} className="btn-text underline underline-offset-[3px]">Bring back</button>}
         <button onClick={() => setEditing(v => !v)} className="btn-text underline underline-offset-[3px]">{editing ? 'Close' : token.note ? 'Edit note' : 'Add note'}</button>
       </div>
       {editing && <div className="mt-3"><TokenNote token={token} save={apiSetAdminTokenNote} onDone={onSaved} /></div>}

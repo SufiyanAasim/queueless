@@ -42,7 +42,7 @@ export function useLiveQueue(fetchQueue, enabled = true) {
 
   return {
     state: (isLive && live.state) || rest?.state || null,
-    tokens: rest ? [...rest.waiting, ...Object.values(rest.nowServing), ...(rest.finished || [])] : [],
+    tokens: rest ? [...rest.waiting, ...(rest.called || Object.values(rest.nowServing)), ...(rest.finished || [])] : [],
     announcement: live.announcement,
     metrics: rest?.metrics ?? null,
     loading: !rest,
