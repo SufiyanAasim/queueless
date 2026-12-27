@@ -98,6 +98,14 @@
   .tile { @apply bg-field border border-field-line rounded-control; }
 
   /* ── Page frame ───────────────────────────────────────────────────────── */
+  /* Header, notice, content and footer all sit on this one pair of edges. */
+  .gutter { @apply w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-10; }
+  /* A glass band from one side of the window to the other. */
+  .bar {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    backdrop-filter: blur(20px) saturate(1.2);
+  }
   .page { @apply w-full mx-auto; }
   .page-title { @apply text-[28px] leading-tight font-semibold tracking-[-0.025em]; }
   .section-title { @apply text-lg leading-snug font-semibold tracking-[-0.01em]; }

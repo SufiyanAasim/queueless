@@ -9,7 +9,7 @@ import {
   apiReset, apiResume, apiResumeService, apiSetAdminTokenNote, apiSkipToken,
 } from '../services/api.js';
 import {
-  apiError, clockTime, compareTokens, formatMinutes, isPriorityTier, latestCalled, localDate, tokenCode, waitedFor, waitingFor, withStranded,
+  apiError, clockTime, compareTokens, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitedFor, waitingFor, withStranded,
 } from '../utils/tokens.js';
 import AnnouncementPanel from '../components/AnnouncementPanel.jsx';
 import AutoModePanel from '../components/AutoModePanel.jsx';
@@ -53,8 +53,7 @@ export default function AdminDashboard() {
   const paused = state?.status === 'paused';
   const pausedServices = state?.pausedServices || [];
   const priority = waiting.filter(isPriorityTier);
-  const today = localDate();
-  const served = metrics ? metrics.servedCount : tokens.filter(t => t.status === 'served' && t.servedAt && localDate(new Date(t.servedAt)) === today).length;
+  const served = metrics?.servedToday ?? 0;
   const serving = latestCalled(tokens);
   const overdue = cfg.slaMinutes ? waiting.filter(t => now - t.issuedAt > cfg.slaMinutes * 60_000).sort((a, b) => a.issuedAt - b.issuedAt) : [];
 

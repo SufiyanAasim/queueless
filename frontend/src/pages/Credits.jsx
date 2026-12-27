@@ -52,7 +52,8 @@ export default function Credits() {
   };
 
   return (
-    <Page width="reading">
+    <Page className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-start">
+      <div>
       <h1 className="text-[34px] sm:text-[46px] leading-tight font-semibold tracking-[-0.035em]">Developed by Mohammad Sufiyan Aasim</h1>
       <p className="mt-3 text-lg text-graphite max-w-2xl">
         QueueLess is a cloud based token and queue management system, designed, built and delivered end to end: architecture,
@@ -77,8 +78,11 @@ export default function Credits() {
           {count > 0 && <p role="status" className="mt-3 text-sm text-graphite">{count === 1 ? 'Thank you, much appreciated.' : `${count} thank yous and counting.`}</p>}
         </div>
       </section>
+      <p className="mt-6 text-sm text-graphite">{RELEASE_TITLE}</p>
+      </div>
 
-      <h2 className="section-title mt-10 mb-3">What went into it</h2>
+      <div>
+      <h2 className="section-title mb-3">What went into it</h2>
       <dl className="panel rows">
         {MODULES.map(m => (
           <div key={m.name} className="px-5 py-3 grid sm:grid-cols-[200px_1fr] gap-x-4"><dt className="font-semibold">{m.name}</dt><dd className="text-graphite">{m.desc}</dd></div>
@@ -91,7 +95,7 @@ export default function Credits() {
           <div key={name} className="px-5 py-3 grid sm:grid-cols-[200px_1fr] gap-x-4"><dt className="font-semibold">{name}</dt><dd className="text-graphite">{items}</dd></div>
         ))}
       </dl>
-      <p className="mt-6 text-sm text-graphite">{RELEASE_TITLE}</p>
+      </div>
     </Page>
   );
 }

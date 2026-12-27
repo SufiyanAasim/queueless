@@ -26,7 +26,7 @@ export function useNotifications() {
   useEffect(() => {
     if (!me) return undefined;
     load();
-    return onValue(ref(db, `notificationSignals/${me}`), load, () => {});
+    return onValue(ref(db, 'signals/notifications'), load, () => {});
   }, [me, load]);
 
   const open = async (n) => {

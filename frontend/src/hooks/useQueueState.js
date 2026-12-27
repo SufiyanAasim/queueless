@@ -2,14 +2,19 @@
  * Live queue state subscription.
  *
  * Returns the current { state, tokens } and updates automatically whenever
- * Firebase pushes a change. `error` is set when the database refuses the read
- * or never answers, so screens can fall back to the REST API.
+ * Firebase pushes a change. `tokens` is the public board: active tokens with
+ * their number, counter and status, and no names or ticket ids. `error` is set
+ * when the database refuses the read or never answers, so screens can fall back
+ * to the REST API.
  */
 import { useEffect, useState } from 'react';
 import { db, ref, onValue } from '../firebase.js';
 import { apiTokenStatus } from '../services/api.js';
 
 const CONNECT_TIMEOUT_MS = 6000;
+
+/** The board key doubles as an id for lists. It is not the ticket's own id. */
+const withKeys = (board) => Object.fromEntries(Object.entries(board || {}).map(([key, t]) => [key, { ...t, id: key }]));
 
 export function useQueueState() {
   const [data, setData] = useState({ state: null, tokens: {}, announcement: null, loading: true, error: null });
@@ -27,7 +32,7 @@ export function useQueueState() {
         clearTimeout(timer);
         setData(d => ({ ...d, state: snap.val(), loading: false, error: null }));
       }, fail),
-      onValue(ref(db, 'queue/tokens'), (snap) => setData(d => ({ ...d, tokens: snap.val() || {} })), fail),
+      onValue(ref(db, 'queue/board'), (snap) => setData(d => ({ ...d, tokens: withKeys(snap.val()) })), fail),
       onValue(ref(db, 'queue/announcement'), (snap) => setData(d => ({ ...d, announcement: snap.val() })), () => {}),
     ];
 
@@ -38,46 +43,36 @@ export function useQueueState() {
 }
 
 /**
- * One token, live. The REST copy arrives first and keeps the page working when
- * the live connection is unavailable. `error` is 'missing' or 'offline'.
+ * One ticket, live. Its details come from the server, which needs the ticket's
+ * private id. The public board only says when it is time to ask again. `error`
+ * is 'missing' or 'offline'.
  */
 export function useTokenLive(tokenId) {
   const [entry, setEntry] = useState({ id: tokenId, token: null, error: null });
+  const number = entry.id === tokenId ? entry.token?.number : undefined;
 
   useEffect(() => {
     if (!tokenId) return undefined;
     let active = true;
     let live = false;
-    setEntry({ id: tokenId, token: null, error: null });
+    let ticks = 0;
 
     const load = () => apiTokenStatus(tokenId)
-      .then(token => { if (active && !live) setEntry({ id: tokenId, token, error: null }); })
+      .then(token => { if (active) setEntry({ id: tokenId, token, error: null }); })
       .catch(e => {
-        if (!active || live) return;
+        if (!active) return;
         const error = [400, 404].includes(e.response?.status) ? 'missing' : 'offline';
         setEntry(prev => (prev.token && error === 'offline' ? prev : { id: tokenId, token: null, error }));
       });
 
     let unsub = () => {};
-    // Characters the database does not accept would throw here, not report back.
-    if (!/[.#$[\]/]/.test(tokenId)) {
-      unsub = onValue(ref(db, `queue/tokens/${tokenId}`), (snap) => {
-        const token = snap.val();
-        if (!active) return;
-        if (!token) {
-          // Removed while on screen (queue reset): ask the server what happened.
-          if (live) { live = false; load(); }
-          return;
-        }
-        live = true;
-        setEntry({ id: tokenId, token, error: null });
-      }, () => { live = false; });
-    }
+    if (number === undefined) load();
+    else unsub = onValue(ref(db, `queue/board/n${number}`), () => { live = true; load(); }, () => { live = false; });
 
-    load();
-    const poll = setInterval(() => { if (!live) load(); }, 10_000);
+    // Every 10 seconds without live updates, and once a minute as a safety net.
+    const poll = setInterval(() => { ticks += 1; if (!live || ticks % 6 === 0) load(); }, 10_000);
     return () => { active = false; unsub(); clearInterval(poll); };
-  }, [tokenId]);
+  }, [tokenId, number]);
 
   // Right after the id changes, state still describes the previous token.
   return entry.id === tokenId ? entry : { id: tokenId, token: null, error: null };

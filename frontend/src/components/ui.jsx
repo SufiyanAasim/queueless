@@ -57,7 +57,7 @@ const WIDTHS = {
   narrow: 'max-w-md',
   form: 'max-w-2xl',
   reading: 'max-w-4xl',
-  wide: 'max-w-[1500px]',
+  wide: 'max-w-[1680px]',
 };
 
 export function Page({ width = 'wide', className = '', children }) {
@@ -76,6 +76,20 @@ export function PageHeader({ title, sub, children }) {
         <div className="flex flex-wrap items-center gap-2 print:hidden">{children}{shellActions}</div>
       )}
     </header>
+  );
+}
+
+/** A short form or list beside its own heading, so the page still fills the frame. */
+export function SplitPage({ title, sub, aside, children }) {
+  return (
+    <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 lg:gap-16 items-start">
+      <header>
+        <h1 className="text-[34px] lg:text-[48px] leading-[1.06] font-semibold tracking-[-0.035em]">{title}</h1>
+        {sub && <p className="mt-3 lg:text-lg text-graphite max-w-md">{sub}</p>}
+        {aside && <div className="mt-5">{aside}</div>}
+      </header>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 

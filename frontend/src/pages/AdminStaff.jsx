@@ -3,7 +3,6 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useQueues } from '../hooks/useQueues.js';
 import { apiListStaff, apiCreateStaff, apiDeleteStaff, apiAssignStaffQueue } from '../services/api.js';
-import { db, ref, onValue } from '../firebase.js';
 import { apiError } from '../utils/tokens.js';
 import { Chip, Empty, Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
@@ -13,7 +12,6 @@ export default function AdminStaff() {
   const { user } = useAuth();
   const { services, labelOf } = useQueues();
   const [members, setMembers] = useState(null);
-  const [presence, setPresence] = useState({});
   const [form, setForm] = useState(EMPTY);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -23,7 +21,11 @@ export default function AdminStaff() {
   useEffect(() => {
     if (!user) return undefined;
     apiListStaff().then(setMembers).catch(e => { setError(apiError(e, 'The staff list could not be loaded.')); setMembers([]); });
-    return onValue(ref(db, 'presence'), snap => setPresence(snap.val() || {}), () => {});
+    // Only the online status is refreshed, so an edit in progress is not undone.
+    const id = setInterval(() => {
+      apiListStaff().then(fresh => setMembers(list => list?.map(m => ({ ...m, online: fresh.find(f => f.username === m.username)?.online })))).catch(() => {});
+    }, 20_000);
+    return () => clearInterval(id);
   }, [user]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
@@ -59,7 +61,7 @@ export default function AdminStaff() {
     change(m.username, () => apiDeleteStaff(m.username), list => list.filter(x => x.username !== m.username), 'The staff member could not be removed.');
   };
 
-  const online = (members || []).filter(m => presence[m.username]?.online).length;
+  const online = (members || []).filter(m => m.online).length;
 
   return (
     <Page>
@@ -82,7 +84,7 @@ export default function AdminStaff() {
                         {services.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
                       </select>
                     </td>
-                    <td>{presence[m.username]?.online ? <Chip tone="success">Online</Chip> : <Chip>Offline</Chip>}</td>
+                    <td>{m.online ? <Chip tone="success">Online</Chip> : <Chip>Offline</Chip>}</td>
                     <td className="text-graphite">{m.hasPin ? 'Set' : 'Not set'}</td>
                     <td className="text-right !pr-5"><button onClick={() => remove(m)} disabled={busyUser === m.username} className="btn-text !text-accent">Remove</button></td>
                   </tr>

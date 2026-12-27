@@ -27,7 +27,7 @@ function readFileAsDataUrl(file) {
 
 /**
  * Team messages, docked beside the assistant button. The unread count updates
- * live (even while closed) through the content-free messageSignals node.
+ * live (even while closed) through the content-free signals/messages node.
  */
 export default function MessagingDeck() {
   const { user } = useAuth();
@@ -66,7 +66,7 @@ export default function MessagingDeck() {
   useEffect(() => {
     if (!me) return undefined;
     loadConversations();
-    return onValue(ref(db, 'messageSignals'), () => {
+    return onValue(ref(db, 'signals/messages'), () => {
       loadConversations();
       if (activeId) loadMessages(activeId);
     }, () => {});

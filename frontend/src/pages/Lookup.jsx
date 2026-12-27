@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { getServiceLabel } from '../utils/industry.js';
 import { tokenCode } from '../utils/tokens.js';
-import { Field, Page, PageHeader } from '../components/ui.jsx';
+import { Field, SplitPage } from '../components/ui.jsx';
 
 function readSaved() {
   try { return JSON.parse(localStorage.getItem('queueless.myToken') || 'null'); } catch { return null; }
@@ -23,8 +23,7 @@ export default function Lookup() {
   const id = parseTokenId(text);
 
   return (
-    <Page width="form">
-      <PageHeader title="Find my token" sub="Open the token you took on this device, or paste the link you were given." />
+    <SplitPage title="Find my token" sub="Open the token you took on this device, or paste the link you were given.">
       <div className="panel panel-pad">
         {saved && (
           <div className="flex items-center justify-between gap-4 pb-5 mb-5 border-b border-rule">
@@ -44,6 +43,6 @@ export default function Lookup() {
         </form>
       </div>
       <p className="mt-4 text-sm text-graphite">Older tokens from this device are under <Link to="/history" className="link">My tokens</Link>.</p>
-    </Page>
+    </SplitPage>
   );
 }
