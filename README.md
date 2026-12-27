@@ -153,7 +153,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | React | 19 | UI component framework |
 | Vite | 8 | Build tool and dev server |
 | React Router DOM | 7 | Client-side routing |
-| Tailwind CSS | 3 | Utility-first styling with custom design tokens |
+| Tailwind CSS | 4 | Utility-first styling with custom design tokens |
 | Firebase JS SDK | 12 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
 | Axios | 1 | HTTP client with JWT interceptors |
 | canvas-confetti | — | Confetti animation on token called |
@@ -304,10 +304,11 @@ queueless/
 │   │   │   └── usePushNotification.js
 │   │   ├── services/api.js         # Axios client, JWT interceptors, all API calls
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
+│   │   ├── index.css               # Tailwind theme (colours, fonts, radii) and shared classes
 │   │   ├── i18n/ur.js              # Urdu text for the customer pages
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
-│   ├── tailwind.config.js
+│   ├── vite.config.js
 │   ├── vercel.json                 # SPA rewrites (/* → /index.html)
 │   └── package.json
 │

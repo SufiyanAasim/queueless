@@ -39,7 +39,7 @@ export default function Home() {
         <h1 className="text-[40px] sm:text-[56px] lg:text-[64px] xl:text-[80px] 2xl:text-[96px] leading-[1.01] font-semibold tracking-[-0.04em]">
           {t('Take a token. Skip the waiting room.')}
         </h1>
-        <p className="mt-5 xl:mt-7 text-lg xl:text-xl text-graphite leading-relaxed max-w-lg">
+        <p className="mt-5 xl:mt-7 text-lg xl:text-xl text-graphite leading-relaxed xl:leading-7 max-w-lg">
           {t('Join the queue from your phone, watch your place move, and walk up when your number is called.')}
         </p>
         <div className="mt-7 flex flex-wrap gap-2.5">
