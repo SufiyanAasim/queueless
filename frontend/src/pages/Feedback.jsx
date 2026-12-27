@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { apiSubmitFeedback } from '../services/api.js';
 import { apiError } from '../utils/tokens.js';
 import { StarPicker } from '../components/StarRating.jsx';
-import { Field, Notice, Page, PageHeader } from '../components/ui.jsx';
+import { Field, Notice, SplitPage } from '../components/ui.jsx';
 
 export default function Feedback() {
   const { tokenId } = useParams();
@@ -29,19 +29,14 @@ export default function Feedback() {
 
   if (done) {
     return (
-      <Page width="form">
-        <div className="panel p-6 sm:p-8">
-          <h1 className="page-title">Thank you</h1>
-          <p className="mt-2 text-graphite">The team reads every response.</p>
-          <Link to="/" className="btn-primary mt-5">Back to start</Link>
-        </div>
-      </Page>
+      <SplitPage title="Thank you" sub="The team reads every response.">
+        <div className="panel p-6 sm:p-8"><Link to="/" className="btn-primary">Back to start</Link></div>
+      </SplitPage>
     );
   }
 
   return (
-    <Page width="form">
-      <PageHeader title="How was your visit?" sub="Your name is not shown with your answer." />
+    <SplitPage title="How was your visit?" sub="Your name is not shown with your answer.">
       <form onSubmit={submit} className="panel panel-pad space-y-5">
         <div>
           <span className="field-label">Overall</span>
@@ -56,6 +51,6 @@ export default function Feedback() {
           <Link to="/" className="btn-secondary">Skip</Link>
         </div>
       </form>
-    </Page>
+    </SplitPage>
   );
 }

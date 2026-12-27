@@ -6,7 +6,7 @@ import { useQueues } from '../hooks/useQueues.js';
 import { getServiceLabel } from '../utils/industry.js';
 import { apiError, localDate, parseLocalDate } from '../utils/tokens.js';
 import ServicePicker from '../components/ServicePicker.jsx';
-import { Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
+import { Field, Loading, Notice, Page, PageHeader, SplitPage } from '../components/ui.jsx';
 
 const TIME_SLOTS = [
   '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
@@ -62,13 +62,9 @@ export default function BookAppointment() {
 
   if (booked) {
     return (
-      <Page width="form">
+      <SplitPage title="Request sent" sub="Staff still need to confirm it. Once they do, you join the priority line at your time, so please arrive a few minutes early.">
         <div className="panel p-6 sm:p-8">
-          <h1 className="page-title">Request sent</h1>
-          <p className="mt-2 text-graphite">
-            Staff still need to confirm it. Once they do, you join the priority line at your time, so please arrive a few minutes early.
-          </p>
-          <dl className="mt-6 border-t border-rule rows">
+          <dl className="rows">
             {[
               ['When', `${longDate(booked.date)}, ${booked.timeSlot}`],
               ['Service', getServiceLabel(booked.service, cfg.industry)],
@@ -83,14 +79,14 @@ export default function BookAppointment() {
             <Link to="/take" className="btn-secondary">Take a token for today</Link>
           </div>
         </div>
-      </Page>
+      </SplitPage>
     );
   }
 
   return (
-    <Page width="reading">
+    <Page>
       <PageHeader title="Book a visit" sub="Ask for a time. Staff confirm each request." />
-      <form onSubmit={submit} className="grid lg:grid-cols-[1.25fr_1fr] gap-4 items-start">
+      <form onSubmit={submit} className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] gap-5 items-start">
         <ServicePicker services={services} value={service} onChange={id => setForm(f => ({ ...f, service: id }))} />
         <div className="panel panel-pad space-y-5">
           <div className="grid grid-cols-2 gap-3">

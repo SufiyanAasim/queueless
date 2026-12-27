@@ -24,18 +24,18 @@ export default function Home() {
   const list = Object.values(tokens || {});
   const paused = state?.status === 'paused';
   const serving = latestCalled(list);
-  const waits = serviceWaits(services, list, cfg.avgServiceSeconds);
+  const waits = serviceWaits(services, list, cfg);
   const total = list.filter(t => t.status === 'waiting').length;
   // Busiest first when they do not all fit.
   const shown = waits.length > SHOWN ? [...waits].sort((a, b) => b.count - a.count).slice(0, SHOWN) : waits;
 
   return (
-    <div className="grid lg:grid-cols-[1.1fr_1fr] gap-8 lg:gap-14 items-center lg:pt-8">
+    <div className="my-auto grid lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-16 xl:gap-24 items-center">
       <div>
-        <h1 className="text-[40px] sm:text-[56px] lg:text-[64px] leading-[1.03] font-semibold tracking-[-0.04em]">
+        <h1 className="text-[40px] sm:text-[56px] lg:text-[64px] xl:text-[80px] 2xl:text-[96px] leading-[1.01] font-semibold tracking-[-0.04em]">
           Take a token. Skip the waiting room.
         </h1>
-        <p className="mt-5 text-lg text-graphite leading-relaxed max-w-md">
+        <p className="mt-5 xl:mt-7 text-lg xl:text-xl text-graphite leading-relaxed max-w-lg">
           Join the queue from your phone, watch your place move, and walk up when your number is called.
         </p>
         <div className="mt-7 flex flex-wrap gap-2.5">
@@ -47,7 +47,7 @@ export default function Home() {
         </p>
       </div>
 
-      <section aria-label="The queue right now" className="panel p-5 sm:p-6">
+      <section aria-label="The queue right now" className="panel p-5 sm:p-6 xl:p-8">
         <div className="flex items-center justify-between">
           <h2 className="section-title">Right now</h2>
           {known && <Chip tone={paused ? 'warn' : 'success'}>{paused ? 'Paused' : 'Open'}</Chip>}
@@ -55,7 +55,7 @@ export default function Home() {
         {(loading || known) && <div className="mt-4 flex items-end justify-between gap-4">
           <div>
             <div className="label">Now serving</div>
-            <div className={`font-semibold leading-none tracking-[-0.045em] text-[64px] sm:text-[84px] ${serving ? 'text-accent' : 'text-ash'}`}>
+            <div className={`font-semibold leading-none tracking-[-0.045em] text-[64px] sm:text-[84px] xl:text-[104px] ${serving ? 'text-accent' : 'text-ash'}`}>
               {serving ? tokenCode(serving, cfg.industry) : known ? 'None' : '\u00a0'}
             </div>
           </div>
@@ -67,7 +67,7 @@ export default function Home() {
         {!loading && !known && <p className="mt-4 text-sm text-graphite">Live figures are not available right now. You can still take a token.</p>}
         <ul className="mt-5 border-t border-rule rows">
           {shown.map(s => (
-            <li key={s.id} className="flex items-baseline gap-3 py-2.5">
+            <li key={s.id} className="flex items-baseline gap-3 py-2.5 xl:py-3.5">
               <span className="flex-1 font-semibold">{s.title}</span>
               {s.count > 0 && <span className="text-sm text-graphite">{s.count} waiting</span>}
               <span className="text-sm w-24 text-right">{!known ? '' : state.pausedServices?.includes(s.id) ? 'Paused' : s.count ? `about ${formatMinutes(s.waitSeconds)}` : 'No wait'}</span>

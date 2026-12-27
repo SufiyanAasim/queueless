@@ -47,7 +47,7 @@ export default function ShareView() {
   if (error) return <Page width="form"><Empty title={error}>Ask the person who shared it for a new one.</Empty></Page>;
   if (!share) return <Loading />;
   return (
-    <Page width="reading">
+    <Page>
       <PageHeader title={share.title} sub={`As it was on ${new Date(share.createdAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`}>
         <button onClick={() => window.print()} className="btn-secondary">Print</button>
       </PageHeader>

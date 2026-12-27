@@ -123,11 +123,47 @@ function AdminNav() {
   ));
 }
 
-function Footer({ docked = false }) {
+/** The last line of the admin and staff frames. */
+function Footer({ docked = false, className = '' }) {
   return (
-    <footer className={`mt-10 pt-4 ${docked ? 'pb-16' : 'pb-4'} flex flex-wrap items-center justify-between gap-3 text-[13px] text-graphite print:hidden`}>
-      <span>{RELEASE_BADGE}</span>
-      <Link to="/credits" className="font-medium hover:text-ink underline underline-offset-[3px]">Credits</Link>
+    <footer className={`border-t border-rule text-[13px] text-graphite print:hidden ${docked ? 'pb-16' : ''}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
+        <span>QueueLess {RELEASE_BADGE}</span>
+        <Link to="/credits" className="font-medium hover:text-ink underline underline-offset-[3px]">Credits</Link>
+      </div>
+    </footer>
+  );
+}
+
+function PublicFooter({ cfg, docked, portal }) {
+  const link = 'inline-block py-1 text-graphite hover:text-ink';
+  return (
+    <footer className={`bar border-t border-rule text-sm print:hidden ${docked ? 'pb-16' : ''}`}>
+      <div className="gutter py-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <div>
+          <Wordmark className="text-xl" />
+          <p className="mt-2 text-graphite max-w-md">
+            {cfg.orgName !== 'QueueLess' ? `The queue for ${cfg.orgName}${cfg.location ? `, ${cfg.location}` : ''}.` : 'Tokens, bookings and live waiting times.'}
+          </p>
+        </div>
+        <nav aria-label="Customers">
+          <div className="mb-1 font-semibold">Customers</div>
+          {PUBLIC_NAV.map(([to, label]) => <div key={to}><Link to={to} className={link}>{label}</Link></div>)}
+        </nav>
+        <nav aria-label="Organisation">
+          <div className="mb-1 font-semibold">Organisation</div>
+          <div><Link to={portal[0]} className={link}>{portal[1]}</Link></div>
+          {!portal[2] && <div><Link to="/admin/login" className={link}>Admin sign in</Link></div>}
+          <div><Link to="/display" className={link}>Display board</Link></div>
+          <div><Link to="/credits" className={link}>Credits</Link></div>
+        </nav>
+      </div>
+      <div className="border-t border-rule">
+        <div className="gutter py-4 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-graphite">
+          <span>QueueLess {RELEASE_BADGE}</span>
+          <span>Developed by Mohammad Sufiyan Aasim</span>
+        </div>
+      </div>
     </footer>
   );
 }
@@ -203,7 +239,7 @@ export default function Layout({ children }) {
           <main className="flex-1">
             <ShellActions.Provider value={wide ? <><NotificationBell /><ThemeButton /></> : null}>{content}</ShellActions.Provider>
           </main>
-          <Footer />
+          <div className="mt-10"><Footer /></div>
         </div>
         {/* Wrapped, so the floating buttons do not count as flex columns. */}
         <div className="absolute">{docks}</div>
@@ -216,10 +252,10 @@ export default function Layout({ children }) {
       <NavLink key={to} to={to} end={exact(to)} className={navClass}><Icon name={icon} />{label}</NavLink>
     ));
     return (
-      <div className="min-h-screen max-w-[1240px] mx-auto p-3 sm:p-4 flex flex-col">
+      <div className="min-h-screen flex flex-col">
         <Backdrop />
-        <header className="panel sticky top-3 z-40 p-2 pl-4 print:hidden">
-          <div className="flex items-center gap-2">
+        <header className="bar border-b border-rule sticky top-0 z-40 print:hidden">
+          <div className="gutter flex items-center gap-2 min-h-[64px]">
             <Link to="/staff"><Wordmark className="text-xl" /></Link>
             <span className="hidden sm:block flex-1 min-w-0 truncate pl-2 text-sm text-graphite">
               {cfg.orgName}, {getServiceLabel(staff.service, cfg.industry)}
@@ -237,7 +273,7 @@ export default function Layout({ children }) {
             {menuButton}
           </div>
           {menuOpen && !wide && (
-            <nav aria-label="Staff" className="mt-2 -ml-2 pb-1">
+            <nav aria-label="Staff" className="px-1 sm:px-3 pb-3">
               {links}
               <NavLink to="/staff/profile" className={navClass}><Icon name="user" />My profile</NavLink>
               <NavLink to="/staff/change-password" className={navClass}><Icon name="key" />Change password</NavLink>
@@ -245,21 +281,21 @@ export default function Layout({ children }) {
             </nav>
           )}
         </header>
-        <main className="flex-1 pt-4 pb-10">{content}</main>
-        <Footer docked={Boolean(docks)} />
+        <main className="gutter flex-1 pt-6 pb-10">{content}</main>
+        <Footer docked={Boolean(docks)} className="gutter" />
         {docks}
       </div>
     );
   }
 
-  const portal = user ? ['/admin', 'Open dashboard'] : staff ? ['/staff', 'My counter'] : ['/staff/login', 'Staff sign in'];
+  const portal = user ? ['/admin', 'Open dashboard', true] : staff ? ['/staff', 'My counter', true] : ['/staff/login', 'Staff sign in'];
   return (
-    <div className="min-h-screen max-w-[1200px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <Backdrop />
-      <header className="panel sticky top-3 z-40 p-2 pl-4 print:hidden">
-        <div className="flex items-center gap-2">
+      <header className="bar border-b border-rule sticky top-0 z-40 print:hidden">
+        <div className="gutter flex items-center gap-2 min-h-[64px]">
           <Link to="/" aria-label="QueueLess home"><Wordmark className="text-xl sm:text-[23px]" /></Link>
-          <nav aria-label="Main" className="hidden lg:flex items-center gap-1 pl-4 flex-1">
+          <nav aria-label="Main" className="hidden lg:flex items-center gap-1 pl-6 flex-1">
             {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{label}</NavLink>)}
           </nav>
           <span className="flex-1 lg:hidden" />
@@ -268,7 +304,7 @@ export default function Layout({ children }) {
           {menuButton}
         </div>
         {menuOpen && !wide && (
-          <nav aria-label="Main" className="mt-2 -ml-2 pb-1">
+          <nav aria-label="Main" className="px-1 sm:px-3 pb-3">
             {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{label}</NavLink>)}
             <NavLink to={portal[0]} className={navClass}>{portal[1]}</NavLink>
             {!user && <NavLink to="/admin/login" className={navClass}>Admin sign in</NavLink>}
@@ -276,8 +312,8 @@ export default function Layout({ children }) {
         )}
       </header>
       {!SIGN_IN.includes(pathname) && <QueueStatusStrip />}
-      <main className="flex-1 pt-6 sm:pt-8">{content}</main>
-      <Footer docked={Boolean(docks)} />
+      <main className="gutter flex-1 pt-8 pb-14 lg:pt-12 flex flex-col [&>*]:w-full">{content}</main>
+      <PublicFooter cfg={cfg} portal={portal} docked={Boolean(docks)} />
       {docks}
     </div>
   );

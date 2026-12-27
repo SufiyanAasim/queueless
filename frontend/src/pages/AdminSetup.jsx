@@ -62,9 +62,9 @@ export default function AdminSetup() {
   };
 
   return (
-    <Page width="reading" className="!mx-0">
+    <Page>
       <PageHeader title="Settings" sub="How your organisation appears to customers, and how the queue behaves." />
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={save} className="grid xl:grid-cols-2 gap-4 items-start">
         <section className="panel panel-pad">
           <h2 className="section-title mb-4">Organisation</h2>
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
@@ -78,7 +78,7 @@ export default function AdminSetup() {
           </div>
         </section>
 
-        <section className="panel panel-pad">
+        <section className="panel panel-pad xl:col-start-2 xl:row-start-1 xl:row-span-2">
           <h2 className="section-title">Type of organisation</h2>
           <p className="mt-1 mb-4 text-sm text-graphite">
             {hasCustom ? <>You have your own queues, so customers see those. Edit them under <Link to="/admin/queues" className="link">Queues</Link>.</> : <>Sets the counters customers see. You can replace them under <Link to="/admin/queues" className="link">Queues</Link>.</>}
@@ -110,8 +110,10 @@ export default function AdminSetup() {
           </div>
         </section>
 
+        <div className="xl:col-span-2 space-y-4">
         {message && <Notice tone={message[0]}>{message[1]}</Notice>}
         <button disabled={saving || !form.orgName.trim()} className="btn-primary btn-lg">{saving ? 'Saving…' : 'Save settings'}</button>
+        </div>
       </form>
     </Page>
   );

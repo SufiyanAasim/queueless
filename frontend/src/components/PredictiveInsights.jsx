@@ -37,7 +37,7 @@ export default function PredictiveInsights() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="section-title">Forecast</h2>
         <Chip tone={data.coldStart ? 'warn' : 'success'}>
-          {data.coldStart ? 'Rule based, little history yet' : `Learned from ${data.sampleSize} events`}
+          {data.coldStart ? 'Little history yet' : `Based on ${data.sampleSize} tokens`}
         </Chip>
       </div>
       <p className="mt-1 text-[13px] text-graphite">{data.note}</p>

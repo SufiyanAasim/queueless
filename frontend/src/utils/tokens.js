@@ -26,15 +26,15 @@ export function servicePrefix(service, industry) {
  */
 export function tokenCode(token, industry) {
   if (!token) return '';
-  const issuedAt = token.referralHistory?.[0]?.fromService || token.service;
-  return `${servicePrefix(issuedAt, industry)}-${String(token.number).padStart(3, '0')}`;
+  const issuedBy = token.issuedService || token.referralHistory?.[0]?.fromService || token.service;
+  return `${servicePrefix(issuedBy, industry)}-${String(token.number).padStart(3, '0')}`;
 }
 
 /** People waiting and the expected wait for each service, from live tokens. */
-export function serviceWaits(services, tokens, fallbackSeconds = 180) {
+export function serviceWaits(services, tokens, cfg) {
   return services.map(s => {
     const count = tokens.filter(t => t.status === 'waiting' && t.service === s.id).length;
-    return { ...s, count, waitSeconds: count * (s.avgServiceSeconds || fallbackSeconds) };
+    return { ...s, count, waitSeconds: count * (s.avgServiceSeconds || cfg.serviceSeconds?.[s.id] || cfg.avgServiceSeconds || 180) };
   });
 }
 

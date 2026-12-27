@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Empty, Page, PageHeader } from '../components/ui.jsx';
+import { Empty, SplitPage } from '../components/ui.jsx';
 
 const KEY = 'queueless.tokenHistory';
 
@@ -18,10 +18,10 @@ export default function TokenHistory() {
   };
 
   return (
-    <Page width="form">
-      <PageHeader title="My tokens" sub="Kept on this device only. Clearing your browser data removes them.">
-        {history.length > 0 && <button onClick={clear} className="btn-secondary btn-sm">Clear list</button>}
-      </PageHeader>
+    <SplitPage
+      title="My tokens" sub="Kept on this device only. Clearing your browser data removes them."
+      aside={history.length > 0 && <button onClick={clear} className="btn-secondary">Clear list</button>}
+    >
       {history.length === 0 ? (
         <Empty title="No tokens yet" action={<Link to="/take" className="btn-primary">Take a token</Link>}>Tokens you take on this device show up here.</Empty>
       ) : (
@@ -38,6 +38,6 @@ export default function TokenHistory() {
           ))}
         </div>
       )}
-    </Page>
+    </SplitPage>
   );
 }

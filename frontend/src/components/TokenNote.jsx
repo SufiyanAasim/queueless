@@ -23,7 +23,7 @@ export default function TokenNote({ token, save, onDone }) {
     <form onSubmit={submit}>
       <div className="flex gap-2 items-end">
         <Field label="Note" className="flex-1">
-          <input value={text} onChange={e => { setText(e.target.value); setState(null); }} maxLength={120} placeholder="Shown to staff and on the display board" className="field" />
+          <input value={text} onChange={e => { setText(e.target.value); setState(null); }} maxLength={120} placeholder="Only staff can see this" className="field" />
         </Field>
         <button disabled={state === 'Saving…' || text.trim() === (token.note || '')} className="btn-secondary">Save</button>
       </div>

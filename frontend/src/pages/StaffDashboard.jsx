@@ -19,7 +19,7 @@ export default function StaffDashboard() {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
 
-  usePresence(staff?.username, staff?.service);
+  usePresence(staff?.username);
 
   // The counter may have been reassigned since this person signed in.
   const signedIn = Boolean(staff);

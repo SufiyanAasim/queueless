@@ -157,10 +157,10 @@ export default function AdminAnalytics() {
             <h2 className="section-title">Staffing</h2>
             {staffingRecommendation.length > 0 ? (
               <>
-                <p className="mt-1.5 text-sm text-graphite">These hours were busy enough to need more counters open:</p>
+                <p className="mt-1.5 text-sm text-graphite">On a normal day these hours bring more than 10 tokens. Plan for extra counters:</p>
                 <p className="mt-1 font-semibold">{staffingRecommendation.map(h => `${hourName(h)} to ${hourName((h + 1) % 24)}`).join(', ')}</p>
               </>
-            ) : <p className="mt-1.5 text-sm text-graphite">No hour has passed 10 tokens yet, so there is nothing to change.</p>}
+            ) : <p className="mt-1.5 text-sm text-graphite">No hour brings more than 10 tokens on a normal day, so there is nothing to change.</p>}
           </section>
           <StaffTable />
         </div>

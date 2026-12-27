@@ -100,7 +100,8 @@ function TokenView({ id }) {
   const { state, tokens, error: queueError, loading: queueLoading } = useQueueState();
   const { permission, request, notify } = usePushNotification();
   const [qr, setQr] = useState(null);
-  const [showQr, setShowQr] = useState(false);
+  // On a desk screen the code is there to move the token to a phone.
+  const [showQr, setShowQr] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [copied, setCopied] = useState(false);
   const [requeueing, setRequeueing] = useState(false);
   const [requeueError, setRequeueError] = useState(null);
@@ -114,11 +115,11 @@ function TokenView({ id }) {
 
   // Live line when available, otherwise the count the server sent with the token.
   const line = token && !queueError && !queueLoading ? waitingFor(list, token.service) : [];
-  const index = line.findIndex(t => t.id === id);
+  const index = line.findIndex(t => t.number === token.number);
   const ahead = index >= 0 ? line.slice(0, index) : null;
   const aheadCount = ahead ? ahead.length : token?.peopleAhead ?? null;
   const position = token?.status === 'waiting' && aheadCount !== null ? aheadCount + 1 : null;
-  const perPerson = services.find(s => s.id === token?.service)?.avgServiceSeconds || cfg.avgServiceSeconds || 180;
+  const perPerson = services.find(s => s.id === token?.service)?.avgServiceSeconds || cfg.serviceSeconds?.[token?.service] || cfg.avgServiceSeconds || 180;
 
   useEffect(() => {
     QRCode.toDataURL(window.location.href, { width: 240, margin: 1 }).then(setQr).catch(() => {});
@@ -185,13 +186,13 @@ function TokenView({ id }) {
   return (
     <>
       <PrintableToken token={token} code={code} serviceLabel={serviceLabel} cfg={cfg} qr={qr} />
-      <div className="max-w-[440px] mx-auto space-y-3 print:hidden">
-        <section className="panel p-5 text-center">
+      <div className="max-w-[440px] lg:max-w-none mx-auto grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3 lg:gap-5 items-start print:hidden">
+        <section className="panel p-5 lg:p-10 text-center">
           <div className="flex justify-between items-center gap-2">
             <span className="font-semibold text-left">{serviceLabel}</span>
             <span className="flex gap-1.5"><TierChip token={token} /><TokenStatus status={status} /></span>
           </div>
-          <h1 aria-label={`Your token is ${code}`} className={`mt-5 text-[88px] sm:text-[100px] leading-none font-semibold tracking-[-0.05em] ${status === 'called' ? 'text-accent animate-called' : status === 'waiting' ? '' : 'text-ash'}`}>{code}</h1>
+          <h1 aria-label={`Your token is ${code}`} className={`mt-5 lg:mt-10 text-[88px] sm:text-[100px] lg:text-[190px] leading-none font-semibold tracking-[-0.05em] ${status === 'called' ? 'text-accent animate-called' : status === 'waiting' ? '' : 'text-ash'}`}>{code}</h1>
           <p className="mt-2 text-sm text-graphite">Your token{token.groupSize > 1 && `, group of ${token.groupSize}`}</p>
 
           {status === 'waiting' && (
@@ -226,6 +227,7 @@ function TokenView({ id }) {
           )}
         </section>
 
+        <div className="space-y-3 min-w-0">
         {status === 'waiting' && ahead && (
           <LineStrip ahead={ahead} code={code} cfg={cfg} serving={list.find(t => t.status === 'called' && t.service === token.service)} />
         )}
@@ -255,6 +257,7 @@ function TokenView({ id }) {
           <button onClick={() => window.print()} className="btn-secondary">Print</button>
           <button onClick={copyLink} className="btn-secondary">{copied ? 'Link copied' : 'Copy link'}</button>
           <a href={whatsapp} target="_blank" rel="noreferrer" className="btn-secondary">WhatsApp</a>
+        </div>
         </div>
       </div>
     </>

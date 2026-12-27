@@ -50,12 +50,12 @@ export default function TakeToken() {
   };
 
   return (
-    <Page width="reading">
+    <Page>
       <PageHeader title="What do you need today?" sub="Pick a service to join its queue." />
       {queuePaused && <Notice className="mb-4">The queue is paused. You can take a token as soon as it opens again.</Notice>}
 
-      <form onSubmit={submit} className="grid lg:grid-cols-[1.25fr_1fr] gap-4 items-start">
-        <ServicePicker services={serviceWaits(services, Object.values(tokens || {}), cfg.avgServiceSeconds)} value={selected?.id} onChange={setPicked} paused={paused} showWaits={Boolean(!loading && !liveError && state)} />
+      <form onSubmit={submit} className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] gap-5 items-start">
+        <ServicePicker services={serviceWaits(services, Object.values(tokens || {}), cfg)} value={selected?.id} onChange={setPicked} paused={paused} showWaits={Boolean(!loading && !liveError && state)} />
 
         <div className="panel panel-pad space-y-5">
           <Field label={medical ? 'Patient name' : 'Your name'} hint="Optional. Staff see it next to your number.">

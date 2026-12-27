@@ -40,10 +40,10 @@ export default function Display() {
   const dense = others.length > 6;
 
   return (
-    <div className="dark min-h-screen flex flex-col gap-4 p-4 lg:p-6 text-ink" style={{ background: 'linear-gradient(115deg, #10161b 0 62%, #172027 62%)' }}>
+    <div className="dark min-h-screen flex flex-col gap-4 p-4 lg:p-6 text-ink" style={{ background: 'linear-gradient(150deg, #172027, #10161b 45%, #1f1b1a)' }}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
-          <div className="text-2xl lg:text-3xl font-semibold tracking-[-0.02em]">{cfg.orgName}</div>
+          <h1 className="text-2xl lg:text-3xl font-semibold tracking-[-0.02em]">{cfg.orgName}</h1>
           {cfg.location && <div className="text-graphite">{cfg.location}</div>}
         </div>
         <div className="flex items-center gap-3">
@@ -60,7 +60,6 @@ export default function Display() {
               <div className="text-xl lg:text-3xl font-medium text-graphite">Now serving</div>
               <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: 'clamp(5rem, 17vw, 21rem)' }}>{tokenCode(latest, cfg.industry)}</div>
               <div className="mt-4 text-2xl lg:text-5xl font-semibold tracking-[-0.025em]">Please go to {labelOf(latest.service)}</div>
-              {latest.note && <div className="mt-3 text-xl lg:text-2xl text-graphite">{latest.note}</div>}
             </>
           ) : (
             <>

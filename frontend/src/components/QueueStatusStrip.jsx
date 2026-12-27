@@ -11,19 +11,23 @@ export default function QueueStatusStrip() {
   const dot = loading || error || !state ? 'bg-ash' : paused ? 'bg-warn' : 'bg-success';
 
   return (
-    <div className="mt-2 px-1 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm print:hidden">
-      <span className="font-semibold">{cfg.orgName}</span>
-      {cfg.location && (
-        <span className="inline-flex items-center gap-1.5 text-graphite"><Icon name="place" size={15} />{cfg.location}</span>
-      )}
-      <span className="inline-flex items-center gap-2 text-graphite">
-        <span className={`w-2 h-2 rounded-full ${dot}`} />{text}
-      </span>
-      {announcement?.message && (
-        <span role="status" className="basis-full notice notice-warn mt-1 flex items-start gap-2.5">
-          <Icon name="message" size={17} className="mt-0.5" />
-          <span><span className="font-semibold">Notice: </span>{announcement.message}</span>
+    <div className="border-b border-rule text-sm print:hidden">
+      <div className="gutter flex flex-wrap items-center gap-x-5 gap-y-1 py-2.5">
+        <span className="font-semibold">{cfg.orgName}</span>
+        {cfg.location && (
+          <span className="inline-flex items-center gap-1.5 text-graphite"><Icon name="place" size={15} />{cfg.location}</span>
+        )}
+        <span className="sm:ml-auto inline-flex items-center gap-2 font-medium">
+          <span className={`w-2 h-2 rounded-full ${dot}`} />{text}
         </span>
+      </div>
+      {announcement?.message && (
+        <div role="status" className="bg-warn-soft text-warn">
+          <div className="gutter flex items-start gap-2.5 py-2.5 font-medium">
+            <Icon name="message" size={17} className="mt-0.5" />
+            <span><span className="font-semibold">Notice: </span>{announcement.message}</span>
+          </div>
+        </div>
       )}
     </div>
   );
