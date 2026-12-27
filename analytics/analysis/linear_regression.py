@@ -61,7 +61,7 @@ def _prepare_training_frame(tokens: pd.DataFrame) -> pd.DataFrame:
     df = tokens[tokens["final_status"] == "served"].copy()
     if "is_outlier" in df.columns:
         df = df[~df["is_outlier"]]
-    df = df.dropna(subset=[TARGET_COL])
+    df = df.dropna(subset=[TARGET_COL]).sort_values("issued_at")
     df = _add_features(df)
     return df[FEATURE_COLS + [TARGET_COL]]
 
@@ -71,8 +71,7 @@ def _prepare_training_frame(tokens: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def train_model(tokens: pd.DataFrame,
-                test_size: float = 0.2,
-                random_state: int = 42):
+                test_size: float = 0.2):
     """
     Trains the linear regression and returns (model, metrics_dict).
     metrics_dict contains MAE, R^2, the trained coefficients, and the
@@ -91,7 +90,9 @@ def train_model(tokens: pd.DataFrame,
     X = df[FEATURE_COLS]
     y = df[TARGET_COL]
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state
+        # Test on the newest tokens. A random split puts neighbours from the same
+        # rush on both sides and makes the error look better than it is.
+        X, y, test_size=test_size, shuffle=False
     )
 
     model = LinearRegression()
@@ -137,4 +138,5 @@ def predict_wait_minutes(model, queue_length: int, hour_of_day: int) -> float:
     h_sin = math.sin(2 * math.pi * hour_of_day / 24)
     h_cos = math.cos(2 * math.pi * hour_of_day / 24)
     X = pd.DataFrame([[float(queue_length), h_sin, h_cos]], columns=FEATURE_COLS)
-    return float(model.predict(X)[0])
+    # A straight line dips below zero for an empty queue; a wait cannot.
+    return max(0.0, float(model.predict(X)[0]))

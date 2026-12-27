@@ -43,6 +43,10 @@ from datetime import datetime, timedelta, time
 from pathlib import Path
 from typing import Iterable
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from localtime import to_epoch_ms, to_utc_iso  # noqa: E402
+
 # CSV column order MUST match backend/src/services/analytics.service.js CSV_COLUMNS.
 CSV_COLUMNS = [
     "event_type",
@@ -191,8 +195,8 @@ def simulate_day(day: datetime, n_tokens: int, starting_token_number: int,
             token_id=token_id,
             token_number=token_no,
             service=service,
-            timestamp=int(arrival.timestamp() * 1000),
-            iso_timestamp=arrival.isoformat(),
+            timestamp=to_epoch_ms(arrival),
+            iso_timestamp=to_utc_iso(arrival),
             queue_length=queue_len_at_issue,
         ))
 
@@ -204,8 +208,8 @@ def simulate_day(day: datetime, n_tokens: int, starting_token_number: int,
                 token_id=token_id,
                 token_number=token_no,
                 service=service,
-                timestamp=int(expire_at.timestamp() * 1000),
-                iso_timestamp=expire_at.isoformat(),
+                timestamp=to_epoch_ms(expire_at),
+                iso_timestamp=to_utc_iso(expire_at),
             ))
             continue
 
@@ -219,8 +223,8 @@ def simulate_day(day: datetime, n_tokens: int, starting_token_number: int,
                 token_id=token_id,
                 token_number=token_no,
                 service=service,
-                timestamp=int(expire_at.timestamp() * 1000),
-                iso_timestamp=expire_at.isoformat(),
+                timestamp=to_epoch_ms(expire_at),
+                iso_timestamp=to_utc_iso(expire_at),
             ))
             continue
 
@@ -230,8 +234,8 @@ def simulate_day(day: datetime, n_tokens: int, starting_token_number: int,
             token_id=token_id,
             token_number=token_no,
             service=service,
-            timestamp=int(called_at.timestamp() * 1000),
-            iso_timestamp=called_at.isoformat(),
+            timestamp=to_epoch_ms(called_at),
+            iso_timestamp=to_utc_iso(called_at),
             wait_duration_seconds=wait_seconds,
         ))
         prior_called_times.append(called_at)
@@ -247,8 +251,8 @@ def simulate_day(day: datetime, n_tokens: int, starting_token_number: int,
             token_id=token_id,
             token_number=token_no,
             service=service,
-            timestamp=int(served_at.timestamp() * 1000),
-            iso_timestamp=served_at.isoformat(),
+            timestamp=to_epoch_ms(served_at),
+            iso_timestamp=to_utc_iso(served_at),
             service_duration_seconds=service_dur,
         ))
 
