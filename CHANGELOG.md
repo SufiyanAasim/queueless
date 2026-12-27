@@ -4,20 +4,40 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
-## Unreleased
+## QueueLess v1.6.5 — Sirius
 
-### New interface
+Codename **Sirius** · _Clarity_. Private ticket data, steady forecasts, updated dependencies, and one frame for every page.
+
+### 🔒 Security
+
+- Ticket names, notes and ids are no longer readable from the database. A new public board carries only number, counter, status and times.
+- Signals for messages and notifications carry no usernames or conversation ids.
+- Ticket and share ids are kept out of request logs, and pages send no referrer. Google Analytics is removed because it reported full page addresses.
+- Security headers on the frontend, uncached API answers.
+- Removed and demoted accounts lose access within seconds, and a new password signs out every other session.
+- Staff can only change tokens at their own counter. An expired ticket can be put back once.
+- All known vulnerable packages are updated in the backend, the frontend and both Firebase packages.
+
+### 📈 Forecasts and analytics
+
+- Averages, peak hours and staffing advice use the last 28 days, per day, instead of totals that only grow.
+- The model is retrained on local hours, says nothing about hours nobody visited, and is checked against data it has not seen.
+- Auto mode no longer learns from its own calls.
+- Charts and the daily trend use Pakistan time instead of the server's UTC clock.
+
+### 🪟 Interface
 
 - Every page is redrawn in one glass style, in light and dark, from phones to wall displays.
+- The header, the notice, the page and the footer run the full width and share the same edges.
 - The organisation name, whether the queue is open, and the current notice show on every customer page.
 - Queue control lists every counter in one table with its own call button. Free counters fold away.
+- Notes on a token are for staff only and no longer show on the display board.
 
-### Fixes
+### 🐛 Fixes
 
 - Wait estimates use how long a visit takes, not how long people waited. They no longer grow with the line.
 - People in line at a queue that is disabled or replaced stay on the dashboard and can still be called.
 - The assistant and forecast now count the built-in counters. They used to report nobody waiting.
-- Charts and the daily trend use Pakistan time instead of the server's UTC clock.
 - The last customer in line can be finished when nobody is waiting behind them.
 - A wrong current password no longer signs people out.
 - Saving one setting no longer clears the others, and optional settings can be emptied.
@@ -25,8 +45,9 @@ All notable changes to the QueueLess project will be documented in this file.
 - Pages say when live figures are unavailable instead of showing zeros. Staff screens keep working without the live connection.
 - Reports print dark on white from either theme.
 
-### Tests
+### 🧪 Tests
 
+- The backend has 103 tests, with new suites for data exposure and the forecast model.
 - Tests never load the real `.env` or reach a real database.
 
 ---

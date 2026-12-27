@@ -19,7 +19,7 @@ You see the queue for your assigned service only:
 - **Refer to another counter →** — e.g. OPD doctor sends a patient to the
   Eye Specialist. The token keeps its number, joins the destination queue
   with priority, and never auto-expires mid-transfer.
-- Add a note to the current token (visible to admin and the display board).
+- Add a note to the current token. Only staff and admins can see it.
 - A banner warns when priority customers are waiting at other counters.
 
 ## Workspace tools
@@ -32,4 +32,4 @@ you switch screens.
 ## Presence
 
 While signed in you appear **online** to admins (green dot); closing the
-tab marks you offline automatically.
+tab marks you offline within two minutes.

@@ -41,8 +41,8 @@ PRs get preview URLs.
 The production backend image is published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/sufiyanaasim/queueless:v1.6.0
-docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.6.0
+docker pull ghcr.io/sufiyanaasim/queueless:v1.6.5
+docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.6.5
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the
@@ -60,6 +60,9 @@ firebase deploy --only database          # security rules
 firebase deploy --only functions         # optional (needs Blaze for functions)
 ```
 
+Deploy the rules together with a backend and a frontend that use the public
+`queue/board`. Older frontends read `queue/tokens`, which the rules now close.
+
 Rules auto-deploy from CI on changes to `firebase/database.rules.json`
 (set the `FIREBASE_SERVICE_ACCOUNT` repo secret). The app stays on the
 free **Spark** plan — Cloud Storage is intentionally not used.
@@ -67,7 +70,8 @@ free **Spark** plan — Cloud Storage is intentionally not used.
 ## Analytics / ML artefact
 
 CI runs the pipeline on `analytics/**` changes. To refresh the trained
-model consumed by the backend:
+model consumed by the backend from your own event log
+(`analytics/data/queue_events.csv`):
 
 ```bash
 cd analytics
@@ -82,7 +86,7 @@ serves trained predictions (heuristic fallback otherwise).
 | Variable | Module | Required | Default | Description |
 |----------|--------|----------|---------|-------------|
 | `VITE_API_BASE_URL` | frontend | ✅ | — | Backend API base |
-| `VITE_FIREBASE_*` (8 keys) | frontend | ✅ | — | Firebase web config (public by design) |
+| `VITE_FIREBASE_*` (7 keys) | frontend | ✅ | — | Firebase web config (public by design) |
 | `PORT` | backend | — | 4000 | Server port |
 | `CORS_ORIGIN` | backend | ✅ | — | Comma-separated allowlist |
 | `JWT_SECRET` | backend | ✅ | — | ≥ 32 chars |

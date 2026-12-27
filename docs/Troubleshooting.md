@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.6.0", ... }
+curl https://<backend>/                  # → { version: "1.6.5", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -32,7 +32,18 @@ first request after idle takes ~30 s (cold start) — this is expected.
 
 `VITE_FIREBASE_DATABASE_URL` must match the console URL exactly (including
 region suffix). Also deploy the security rules:
-`cd firebase && firebase deploy --only database`.
+`cd firebase && firebase deploy --only database`. Screens fall back to the
+API while the live connection is down, so the queue keeps working.
+
+## Everyone sees an empty line after an upgrade to v1.6.5
+
+The public board is built when the backend starts. Redeploy or restart the
+backend, then deploy the database rules.
+
+## The forecast ignores my `predictions.json`
+
+From v1.6.5 the backend only reads files with `schemaVersion: 2`. Retrain with
+`python models/train_predictor.py`.
 
 ## npm / vite fails with `Cannot find module 'D:\...\vite.js'` on Windows
 
@@ -52,9 +63,9 @@ queues. If you still see stale entries, hard-refresh so the cached config
 
 ## Dark mode: unreadable text on dark cards
 
-Fixed in v1.6.0 via global overrides in `frontend/src/index.css`
-(`.dark .bg-ink [class*="text-paper"]`). If a new component regresses,
-follow the same pattern — never hardcode light text on `bg-ink`.
+Colours are variables in `frontend/src/index.css` that change with the theme.
+Use the named classes (`text-ink`, `text-graphite`, `bg-field`) and never a
+fixed light or dark colour, and a new component works in both.
 
 ## "Session expired" keeps appearing
 
