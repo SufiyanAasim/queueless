@@ -19,10 +19,11 @@
  */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { logger } = require('firebase-functions/v2');
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
 
-admin.initializeApp();
-const db = admin.database();
+initializeApp();
+const db = getDatabase();
 
 const TOKEN_STATUS_WAITING = 'waiting';
 const TOKEN_STATUS_EXPIRED = 'expired';
