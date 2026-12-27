@@ -41,8 +41,8 @@ PRs get preview URLs.
 The production backend image is published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/sufiyanaasim/queueless:v1.7.0
-docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.7.0
+docker pull ghcr.io/sufiyanaasim/queueless:v1.8.0
+docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.8.0
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the

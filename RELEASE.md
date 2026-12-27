@@ -4,7 +4,7 @@ How QueueLess versions, names, tags, and ships releases.
 
 ## Semantic versioning
 
-`MAJOR.MINOR.PATCH` — e.g. `1.7.0`
+`MAJOR.MINOR.PATCH` — e.g. `1.8.0`
 
 | Part  | Bump when |
 |-------|-----------|
@@ -35,6 +35,7 @@ Format: **vX.Y.Z · Codename — Milestone**
 | v1.6.0  | Cosmos   | LAN Connectivity & UI Polish |
 | v1.6.5  | Sirius   | Clarity   |
 | v1.7.0  | Helios   | Voice     |
+| v1.8.0  | Kepler   | Orbit     |
 
 > **Release status:** v1.0.0 Nova is designated as a pre-release.
 
@@ -43,18 +44,18 @@ Reserved future codenames: Atlas, Lyra, Vega.
 Display format for release titles:
 
 ```
-🚀 QueueLess v1.7.0
-Codename: Helios — Voice
+🚀 QueueLess v1.8.0
+Codename: Kepler — Orbit
 ```
 
 ## Git tags
 
-Signed annotated tags in the form `vX.Y.Z` only (`v1.7.0`). Never `latest`,
+Signed annotated tags in the form `vX.Y.Z` only (`v1.8.0`). Never `latest`,
 `release1`, `vFinal`, or build-suffixed tags.
 
 ```bash
-git tag -s v1.7.0 -m "QueueLess v1.7.0 — Helios (Voice)"
-git push origin v1.7.0
+git tag -s v1.8.0 -m "QueueLess v1.8.0 — Kepler (Orbit)"
+git push origin v1.8.0
 ```
 
 ## Branch strategy
@@ -74,9 +75,9 @@ docs/*    ─┘                                   ▲
 
 1. All CI green: backend tests, frontend build, analytics pipeline.
 2. Version bumped in `frontend/package.json`, `backend/package.json`, both
-   lock files and `frontend/src/config/release.js`, which feeds the footer,
-   the report and the Credits page. `node scripts/check-release-consistency.mjs`
-   checks them all.
+   lock files and `frontend/src/config/release.js`, which feeds the footer
+   and the printed report. `node scripts/check-release-consistency.mjs` checks
+   them all.
 3. `CHANGELOG.md` updated ([Keep a Changelog](https://keepachangelog.com)
    sections — Added / Changed / Improved / Fixed / Removed / Deprecated /
    Security / Documentation). Release notes ≠ changelog: full notes live in

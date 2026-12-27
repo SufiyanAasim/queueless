@@ -58,6 +58,10 @@ ai/      AIProvider abstraction (grounded default + OpenAI/Groq/Ollama/
          OpenRouter/Gemini) + RAG retrieval layer
 ```
 
+The order of the line (`services/line.service.js`) and the opening rules
+(`services/availability.service.js`) are pure functions. The frontend repeats
+them in `utils/tokens.js` and `utils/availability.js`: change both together.
+
 ## RBAC
 
 `superadmin > admin > manager` (admin tier) + `staff`. The bootstrap admin
