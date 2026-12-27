@@ -82,6 +82,7 @@ function createMemoryFirebase() {
     presence: () => makeRef('presence'),
     presenceMember: (u) => makeRef(`presence/${u}`),
     appConfig: () => makeRef('config'),
+    dayCount: () => makeRef('dayCount'),
     queues: () => makeRef('queues'),
     queueDef: (id) => makeRef(`queues/${id}`),
     conversations: () => makeRef('conversations'),

@@ -10,6 +10,8 @@ const { emit, EVENTS } = require('../events/bus');
 const { localDate } = require('../utils/localTime');
 
 const FINISHED_SHOWN = 100;
+const LATE_PLACES = 3;
+const LATE_LIMIT = 2;
 
 const TOKEN_STATUS = Object.freeze({
   WAITING: 'waiting',
@@ -181,6 +183,7 @@ function publicToken(t) {
     servedAt: t.servedAt || null,
     expiresAt: t.expiresAt,
     expiredAt: t.expiredAt || null,
+    delaysLeft: Math.max(0, LATE_LIMIT - (t.delays || 0)),
   };
 }
 
@@ -226,7 +229,45 @@ function sortByPriorityThenNumber(a, b) {
   const bp = isPriorityTier(b);
   if (ap && !bp) return -1;
   if (!ap && bp) return 1;
-  return a.number - b.number;
+  return placeOf(a) - placeOf(b);
+}
+
+/** Order within a tier: the number, unless its holder let others go first. */
+const placeOf = (t) => t.place ?? t.number;
+
+/**
+ * "I am running late": let the next few people go first and keep the token.
+ * Only people of the same tier are passed, and only while waiting.
+ */
+async function delayToken(tokenId) {
+  const token = (await refs.token(tokenId).once('value')).val();
+  if (!token) throw Object.assign(new Error('Token not found.'), { statusCode: 404 });
+  if (token.status !== TOKEN_STATUS.WAITING) {
+    throw Object.assign(new Error('Only a waiting token can be moved back.'), { statusCode: 400 });
+  }
+  const line = Object.values((await refs.tokens().once('value')).val() || {})
+    .filter(t => t.status === TOKEN_STATUS.WAITING && t.service === token.service && isPriorityTier(t) === isPriorityTier(token))
+    .sort(sortByPriorityThenNumber);
+  const behind = line.slice(line.findIndex(t => t.id === tokenId) + 1);
+  if (!behind.length) {
+    throw Object.assign(new Error('Nobody is behind you, so your place stays the same.'), { statusCode: 409 });
+  }
+
+  // Counted first, so a double tap cannot move the token twice past the limit.
+  const claim = await db.ref(`queue/tokens/${tokenId}/delays`).transaction(n => ((n || 0) >= LATE_LIMIT ? undefined : (n || 0) + 1));
+  if (!claim.committed) {
+    throw Object.assign(new Error('You have already moved back twice. Please speak to the staff.'), { statusCode: 409 });
+  }
+
+  const passed = Math.min(LATE_PLACES, behind.length);
+  const before = placeOf(behind[passed - 1]);
+  const after = behind[passed];
+  // Halfway to the next person. Behind the last one, half a step keeps newcomers after.
+  const place = after ? (before + placeOf(after)) / 2 : before + 0.5;
+  await updateToken(token, { place });
+  analytics.logEvent({ event_type: 'token_delayed', token_id: tokenId, token_number: token.number, service: token.service, timestamp: Date.now() })
+    .catch(err => console.error('[analytics]', err.message));
+  return { passed };
 }
 
 async function callNextToken(service = 'general', staffUsername = null, { auto = false } = {}) {
@@ -348,7 +389,7 @@ async function callNextPriorityToken(staffUsername = null) {
 
   const next = tokenList
     .filter(t => t.status === TOKEN_STATUS.WAITING && isPriorityTier(t))
-    .sort((a, b) => a.number - b.number)[0];
+    .sort((a, b) => placeOf(a) - placeOf(b))[0];
 
   if (!next) return { called: null, message: 'No priority tokens waiting.' };
 
@@ -477,6 +518,8 @@ async function referToken(tokenId, { toService, reason = null, byStaff = null } 
     referredAt: now,
     calledAt: null,
     servedAt: null,
+    // A place given up at one counter does not follow the token to the next.
+    place: null,
     // Fresh expiry window so a referred (physically present) patient is never swept.
     expiresAt: now + (config.queue.tokenExpirySeconds * 1000),
   };
@@ -557,6 +600,8 @@ async function getWaitingCount() {
 }
 
 async function resetQueue() {
+  const tokens = Object.values((await refs.tokens().once('value')).val() || {});
+  if (tokens.length) await require('./summary.service').keepToday(tokens);
   // One write, so no screen sees half of a cleared queue.
   await db.ref('queue').update({
     tokens: null,
@@ -630,7 +675,7 @@ module.exports = {
   ensureInitialized,
   issueToken, getTokenStatus, publicToken,
   callNextToken, callNextPriorityToken, skipToken,
-  referToken,
+  referToken, delayToken,
   pauseQueue, resumeQueue,
   pauseService, resumeService,
   requeueToken,

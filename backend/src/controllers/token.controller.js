@@ -25,4 +25,9 @@ async function requeueToken(req, res) {
   res.status(201).json({ message: 'Token re-queued successfully.', token: queueService.publicToken(newToken) });
 }
 
-module.exports = { takeToken, getTokenStatus, requeueToken };
+async function delayToken(req, res) {
+  const { passed } = await queueService.delayToken(req.params.id);
+  res.json({ passed, token: await queueService.getTokenStatus(req.params.id) });
+}
+
+module.exports = { takeToken, getTokenStatus, requeueToken, delayToken };

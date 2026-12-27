@@ -15,6 +15,8 @@ function entryFor(token) {
   if (!token || !ACTIVE.includes(token.status)) return null;
   return {
     number: token.number,
+    // Set when someone running late let others go first.
+    place: token.place ?? null,
     service: token.service,
     // Codes keep the letters of the counter that issued the token.
     issuedService: token.referralHistory?.[0]?.fromService || token.service,

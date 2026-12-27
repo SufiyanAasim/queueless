@@ -10,6 +10,8 @@ const routes = require('./routes');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { redactUrl } = require('./utils/redact');
 
+const LATE_PATH = /^\/[^/]+\/late\/?$/;
+
 morgan.token('url', (req) => redactUrl(req.originalUrl || req.url));
 morgan.token('referrer', () => '-');
 
@@ -54,10 +56,19 @@ function buildApp() {
     legacyHeaders: false,
     // Only creating tokens is limited. Customers on one shared network all poll
     // their own token status, and must not lock each other out.
-    skip: (req) => req.method !== 'POST',
+    // Moving back in line needs the ticket's own link and has its own limit.
+    skip: (req) => req.method !== 'POST' || LATE_PATH.test(req.path),
     message: { error: 'Slow down - too many token requests from this address.' },
   });
   app.use('/api/v1/tokens', takeTokenLimiter);
+  app.use('/api/v1/tokens', rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => !LATE_PATH.test(req.path),
+    message: { error: 'Too many requests from this address. Please wait a minute.' },
+  }));
 
   // Other public write endpoints.
   const publicFormLimiter = rateLimit({

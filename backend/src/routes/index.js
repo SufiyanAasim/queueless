@@ -22,7 +22,8 @@ router.get('/config', asyncHandler(async (req, res) => {
     queueAdminService.getActiveQueues().catch(() => []),
     analyticsService.getTrafficStats().catch(() => ({})),
   ]);
-  const cfg = snap.val() || { industry: 'general', orgName: 'QueueLess' };
+  // The summary settings hold staff email addresses, and this answer is public.
+  const { summaryEmails, summaryTime, summarySentOn, ...cfg } = snap.val() || { industry: 'general', orgName: 'QueueLess' };
   // Typical length of one visit, so wait previews follow the real pace.
   const avgServiceSeconds = stats.avgServiceSeconds || config.queue.avgServiceTimeSeconds;
   // Custom queues (admin-defined) take precedence over the static industry
