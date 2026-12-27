@@ -105,7 +105,7 @@ export default function AdminReport() {
           </table>
         </div>
       </section>
-      <div className="hidden print:block mt-6 text-xs text-black">QueueLess {RELEASE_BADGE}</div>
+      <div className="hidden print:block mt-6 text-xs text-black">QueueLess, {RELEASE_BADGE}</div>
     </Page>
   );
 }

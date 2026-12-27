@@ -229,7 +229,7 @@ function TokenView({ id }) {
               </div>
               <div>
                 <div className="label">{t('Estimated wait')}</div>
-                <div className="stat-value">{position === null ? '…' : position === 1 ? t('Next up') : formatMinutes(waitSeconds, t)}</div>
+                <div className="stat-value">{position === null ? '…' : position === 1 ? t('Any moment') : formatMinutes(waitSeconds, t)}</div>
               </div>
             </div>
           )}

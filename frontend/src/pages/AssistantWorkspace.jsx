@@ -148,12 +148,12 @@ export default function AssistantWorkspace() {
 
         <section aria-label="Chat" className="panel flex flex-col h-[calc(100vh-15rem)] min-h-[420px]">
           <div className="px-5 py-3 border-b border-rule flex items-center justify-between gap-3">
-            <h2 className="font-semibold truncate">{active?.title || 'New chat'}</h2>
+            <h2 className="font-semibold truncate">{active?.title || 'What would you like to know?'}</h2>
             {active?.id && active.messages?.length > 0 && <button onClick={() => exportConversation(active)} className="btn-text">Export</button>}
           </div>
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
             {!active?.messages?.length && (
-              <div><p className="mb-3 text-graphite">Ask about waits, counters or today's traffic.</p><SuggestionList onPick={send} /></div>
+              <SuggestionList onPick={send} />
             )}
             {active?.messages?.map(m => <ChatBubble key={m.id} mine={m.role === 'user'}>{m.role === 'assistant' ? <AssistantText text={m.content} /> : m.content}</ChatBubble>)}
             {busy && <p role="status" className="text-sm text-graphite">Checking the data…</p>}

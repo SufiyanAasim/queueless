@@ -123,7 +123,7 @@ export default function AdminDashboard() {
         <div><Stat label="Waiting" value={waiting.length} hint={waiting.length ? `Longest ${waitedFor(waiting.reduce((a, b) => (a.issuedAt < b.issuedAt ? a : b)), now)}` : 'Nobody in line'} /></div>
         <div><Stat label="Last called" value={serving ? code(serving) : 'None'} hint={serving && `${labelOf(serving.service)}, ${clockTime(serving.calledAt)}`} accent={Boolean(serving)} /></div>
         <div><Stat label="Served today" value={served} hint={<Link to="/admin/analytics" className="hover:text-ink underline underline-offset-[3px]">See analytics</Link>} /></div>
-        <div><Stat label="Priority waiting" value={priority.length} hint={priority.length ? (cfg.priorityRatio ? `Taking turns, ${cfg.priorityRatio} then a regular one` : 'Called before everyone else') : 'None'} /></div>
+        <div><Stat label="Priority waiting" value={priority.length} hint={cfg.priorityRatio ? `Taking turns, ${cfg.priorityRatio} then a regular one` : 'Called before everyone else'} /></div>
       </div>
 
       {overdue.length > 0 && !overdueOnly && (
@@ -165,7 +165,7 @@ export default function AdminDashboard() {
                       </span>
                     </button>
                     <span className="hidden md:block">
-                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span>{several ? <span className="text-[13px] text-graphite">{here.length} desks</span> : <LiveTimer since={called.calledAt} className="text-[13px] text-graphite" />}</> : <span className="text-graphite text-sm">Free</span>}
+                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span>{several ? <span className="text-[13px] text-graphite">{here.length} desks</span> : <LiveTimer since={called.calledAt} className="text-[13px] text-graphite" />}</> : <span className="text-graphite text-sm">{closed || minutesToClose(s.workingHours) === 0 ? 'None' : 'Free'}</span>}
                     </span>
                     <span className="hidden md:block font-medium">{own[0] ? code(own[0]) : <span className="text-graphite text-sm">None</span>}</span>
                     <span className="hidden md:block text-right font-semibold">{own.length}</span>

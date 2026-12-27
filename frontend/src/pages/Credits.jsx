@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { RELEASE_TITLE } from '../config/release.js';
 import { Page } from '../components/ui.jsx';
 
 const MODULES = [
@@ -67,9 +66,8 @@ export default function Credits() {
           <div aria-hidden="true" className="w-24 h-24 shrink-0 grid place-items-center rounded-control bg-ink text-ground text-3xl font-semibold">MS</div>
         )}
         <div>
-          <h2 className="text-xl font-semibold">Muhammad Sufiyan Aasim</h2>
-          <p className="text-graphite">Software Engineer</p>
-          <p className="mt-2 text-sm">Data Sciences, AI/MLOps Engineering, Software Quality Assurance (SQA), Full-Stack and Cloud</p>
+          <h2 className="text-xl font-semibold">Software Engineer</h2>
+          <p className="mt-1.5 text-sm text-graphite">Data Sciences, AI/MLOps Engineering, Software Quality Assurance (SQA), Full-Stack and Cloud</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <a href="https://github.com/SufiyanAasim" target="_blank" rel="noopener noreferrer" className="btn-secondary">GitHub profile</a>
             <a href="mailto:sufiyanaasim@outlook.com" className="btn-secondary">Email</a>
@@ -78,7 +76,6 @@ export default function Credits() {
           {count > 0 && <p role="status" className="mt-3 text-sm text-graphite">{count === 1 ? 'Thank you, much appreciated.' : `${count} thank yous and counting.`}</p>}
         </div>
       </section>
-      <p className="mt-6 text-sm text-graphite">{RELEASE_TITLE}</p>
       </div>
 
       <div>
