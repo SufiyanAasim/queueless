@@ -17,6 +17,7 @@ const releases = [
   { version: '1.5.0', codename: 'Quasar', milestone: 'Forge' },
   { version: '1.5.5', codename: 'Aurora', milestone: 'Summit' },
   { version: '1.6.0', codename: 'Cosmos', milestone: 'LAN Connectivity & UI Polish' },
+  { version: '1.6.5', codename: 'Sirius', milestone: 'Clarity' },
 ];
 
 const current = releases.at(-1);

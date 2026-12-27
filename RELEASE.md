@@ -4,7 +4,7 @@ How QueueLess versions, names, tags, and ships releases.
 
 ## Semantic versioning
 
-`MAJOR.MINOR.PATCH` — e.g. `1.6.0`
+`MAJOR.MINOR.PATCH` — e.g. `1.6.5`
 
 | Part  | Bump when |
 |-------|-----------|
@@ -17,8 +17,8 @@ How QueueLess versions, names, tags, and ships releases.
 Format: **vX.Y.Z · Codename — Milestone**
 
 - **Codenames** follow a single theme: **space** (never mix themes).
-- **Milestones** are one word (exception: historical
-  "Intelligent Collaboration").
+- **Milestones** are one word (exceptions: historical
+  "Intelligent Collaboration" and "LAN Connectivity & UI Polish").
 
 | Version | Codename | Milestone |
 |---------|----------|-----------|
@@ -33,26 +33,27 @@ Format: **vX.Y.Z · Codename — Milestone**
 | v1.5.0  | Quasar   | Forge     |
 | v1.5.5  | Aurora   | Summit    |
 | v1.6.0  | Cosmos   | LAN Connectivity & UI Polish |
+| v1.6.5  | Sirius   | Clarity   |
 
 > **Release status:** v1.0.0 Nova is designated as a pre-release.
 
-Reserved future codenames: Atlas, Helios, Lyra, Vega, Sirius.
+Reserved future codenames: Atlas, Helios, Lyra, Vega.
 
 Display format for release titles:
 
 ```
-🚀 QueueLess v1.6.0
-Codename: Cosmos — LAN Connectivity & UI Polish
+🚀 QueueLess v1.6.5
+Codename: Sirius — Clarity
 ```
 
 ## Git tags
 
-Signed annotated tags in the form `vX.Y.Z` only (`v1.6.0`). Never `latest`,
+Signed annotated tags in the form `vX.Y.Z` only (`v1.6.5`). Never `latest`,
 `release1`, `vFinal`, or build-suffixed tags.
 
 ```bash
-git tag -s v1.6.0 -m "QueueLess v1.6.0 — Cosmos (LAN Connectivity & UI Polish)"
-git push origin v1.6.0
+git tag -s v1.6.5 -m "QueueLess v1.6.5 — Sirius (Clarity)"
+git push origin v1.6.5
 ```
 
 ## Branch strategy
@@ -71,8 +72,10 @@ docs/*    ─┘                                   ▲
 ## Release checklist
 
 1. All CI green: backend tests, frontend build, analytics pipeline.
-2. Version bumped in `frontend/package.json`, `backend/package.json`,
-   `backend/src/app.js`, footer (`Layout.jsx`), and Credits page.
+2. Version bumped in `frontend/package.json`, `backend/package.json`, both
+   lock files and `frontend/src/config/release.js`, which feeds the footer,
+   the report and the Credits page. `node scripts/check-release-consistency.mjs`
+   checks them all.
 3. `CHANGELOG.md` updated ([Keep a Changelog](https://keepachangelog.com)
    sections — Added / Changed / Improved / Fixed / Removed / Deprecated /
    Security / Documentation). Release notes ≠ changelog: full notes live in

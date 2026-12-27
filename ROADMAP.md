@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned direction after **v1.6.0 "Cosmos"**. Order and scope may change;
+Planned direction after **v1.6.5 "Sirius"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
@@ -33,6 +33,8 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Private ticket data, steady forecasts, updated dependencies, one frame
+  for every page (Sirius)
 - ✅ LAN connectivity, interactive UI pass, session expiry, dark-mode
   fixes, professional repo structure (Cosmos)
 - ✅ Industry-aware analytics, docked message tray, credits overhaul

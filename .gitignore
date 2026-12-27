@@ -62,9 +62,6 @@ analytics/models/predictions.json
 .firebase/
 firebase-debug.log*
 
-# AI tooling (local session data)
-.claude/
-
 # OS / Editor
 .DS_Store
 Thumbs.db

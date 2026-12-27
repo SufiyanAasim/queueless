@@ -13,7 +13,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/health` | public | Liveness probe |
-| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` |
+| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter |
 | GET | `/announcement` | public | Current broadcast banner |
 
 ## Tokens (customer)
@@ -21,8 +21,8 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}` |
-| GET | `/tokens/:id` | public | Live status: position, ETA, queue state |
-| POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h) |
+| GET | `/tokens/:id` | public | Live status: position, ETA, queue state. Never the name or the note |
+| POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h, once per ticket) |
 | POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot}` |
 | POST | `/feedback` | public | Rate a served token `{tokenId, rating, comment?}` |
 
@@ -70,13 +70,14 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | POST | `/staff/queue/call-next` | Call next for assigned service |
 | POST | `/staff/queue/refer/:tokenId` | Transfer `{toService, reason?}` |
 | PUT | `/staff/queue/tokens/:tokenId/note` | Attach note |
+| POST | `/staff/presence` | Report being at the counter `{online}` |
 | GET/PUT | `/staff/profile` · POST `/staff/change-password` | Account |
 
 ## Analytics & ML (admin)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/admin/analytics` | Traffic stats: peaks, distribution, trend, drop-off |
+| GET | `/admin/analytics` | Traffic stats for the last 28 days: peaks, distribution, trend, drop-off |
 | GET | `/admin/analytics/staff` | Per-staff performance (Mongo aggregation) |
 | GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
