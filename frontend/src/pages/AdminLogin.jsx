@@ -13,7 +13,6 @@ export default function AdminLogin() {
       onSubmit={async (u, p) => { if (await login(u, p)) navigate('/admin'); }}
     >
       <Link to="/staff/login" className="link">Staff sign in</Link>
-      <Link to="/" className="link">Customer site</Link>
     </SignIn>
   );
 }

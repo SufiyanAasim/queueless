@@ -9,7 +9,6 @@ import { formatMinutes, latestCalled, serviceWaits, tokenCode } from '../utils/t
 import { REASON_LABEL } from '../utils/availability.js';
 import BusyHours from '../components/BusyHours.jsx';
 import { useNow } from '../components/LiveTimer.jsx';
-import { Chip } from '../components/ui.jsx';
 
 const SHOWN = 5;
 
@@ -28,7 +27,6 @@ export default function Home() {
 
   const known = Boolean(!loading && !error && state);
   const list = Object.values(tokens || {});
-  const paused = state?.status === 'paused';
   const serving = latestCalled(list);
   const waits = serviceWaits(services, list, cfg);
   const total = list.filter(t => t.status === 'waiting').length;
@@ -55,10 +53,7 @@ export default function Home() {
       </div>
 
       <section aria-label={t('The queue right now')} className="panel p-5 sm:p-6 xl:p-8">
-        <div className="flex items-center justify-between">
-          <h2 className="section-title">{t('Right now')}</h2>
-          {known && <Chip tone={paused ? 'warn' : 'success'}>{t(paused ? 'Paused' : 'Open')}</Chip>}
-        </div>
+        <h2 className="section-title">{t('Right now')}</h2>
         {(loading || known) && <div className="mt-4 flex items-end justify-between gap-4">
           <div>
             <div className="label">{t('Now serving')}</div>

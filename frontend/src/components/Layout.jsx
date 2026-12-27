@@ -8,7 +8,6 @@ import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useDismiss } from '../hooks/useDismiss.js';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { useSessionExpiry } from '../hooks/useSessionExpiry.js';
-import { getServiceLabel } from '../utils/industry.js';
 import { setFlash } from '../utils/flash.js';
 import { ROLE_NAME } from '../utils/roles.js';
 import AssistantDock from './AssistantDock.jsx';
@@ -132,23 +131,21 @@ function Footer({ docked = false, className = '' }) {
   return (
     <footer className={`border-t border-rule text-[13px] text-graphite print:hidden ${docked ? 'pb-16' : ''}`}>
       <div className={`flex flex-wrap items-center justify-between gap-3 py-4 ${className}`}>
-        <span>QueueLess {RELEASE_BADGE}</span>
+        <span>{RELEASE_BADGE}</span>
         <Link to="/credits" className="font-medium hover:text-ink underline underline-offset-[3px]">Credits</Link>
       </div>
     </footer>
   );
 }
 
-function PublicFooter({ cfg, docked, portal, t }) {
+function PublicFooter({ docked, portal, credits, t }) {
   const link = 'inline-block py-1 text-graphite hover:text-ink';
   return (
     <footer className={`bar border-t border-rule text-sm print:hidden ${docked ? 'pb-16' : ''}`}>
       <div className="gutter py-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
         <div>
           <Wordmark className="text-xl" />
-          <p className="mt-2 text-graphite max-w-md">
-            {cfg.orgName !== 'QueueLess' ? t('The queue for {name}.', { name: [cfg.orgName, cfg.location].filter(Boolean).join(', ') }) : t('Tokens, bookings and live waiting times.')}
-          </p>
+          <p className="mt-2 text-graphite max-w-md">{t('Tokens, bookings and live waiting times.')}</p>
         </div>
         <nav aria-label={t('Customers')}>
           <div className="mb-1 font-semibold">{t('Customers')}</div>
@@ -164,8 +161,9 @@ function PublicFooter({ cfg, docked, portal, t }) {
       </div>
       <div className="border-t border-rule">
         <div className="gutter py-4 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-graphite">
-          <span dir="ltr">QueueLess {RELEASE_BADGE}</span>
-          <span dir="ltr">Developed by Muhammad Sufiyan Aasim</span>
+          <span dir="ltr">{RELEASE_BADGE}</span>
+          {/* The credits page already says this in its heading. */}
+          {!credits && <span dir="ltr">Developed by Muhammad Sufiyan Aasim</span>}
         </div>
       </div>
     </footer>
@@ -265,7 +263,7 @@ export default function Layout({ children }) {
           <div className="gutter flex items-center gap-2 min-h-[64px]">
             <Link to="/staff"><Wordmark className="text-xl" /></Link>
             <span className="hidden sm:block flex-1 min-w-0 truncate pl-2 text-sm text-graphite">
-              {cfg.orgName}, {getServiceLabel(staff.service, cfg.industry)}
+              {cfg.orgName}{cfg.location && `, ${cfg.location}`}
             </span>
             <nav aria-label="Staff" className="hidden lg:flex items-center gap-1">{links}</nav>
             <span className="flex-1 sm:hidden" />
@@ -308,7 +306,7 @@ export default function Layout({ children }) {
           <span className="flex-1 lg:hidden" />
           <LanguageButton />
           <ThemeButton t={t} />
-          <Link to={portal[0]} className="btn-secondary hidden sm:inline-flex">{t(portal[1])}</Link>
+          {!SIGN_IN.includes(pathname) && <Link to={portal[0]} className="btn-secondary hidden sm:inline-flex">{t(portal[1])}</Link>}
           {menuButton}
         </div>
         {menuOpen && !wide && (
@@ -321,7 +319,7 @@ export default function Layout({ children }) {
       </header>
       {!SIGN_IN.includes(pathname) && <QueueStatusStrip />}
       <main {...(english ? { lang: 'en', dir: 'ltr' } : {})} className="gutter flex-1 pt-8 pb-14 lg:pt-12 flex flex-col [&>*]:w-full">{content}</main>
-      <PublicFooter cfg={cfg} portal={portal} docked={Boolean(docks)} t={t} />
+      <PublicFooter portal={portal} credits={pathname === '/credits'} docked={Boolean(docks)} t={t} />
       {docks && <div lang="en" dir="ltr">{docks}</div>}
     </div>
   );

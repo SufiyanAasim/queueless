@@ -72,11 +72,11 @@ export default function StaffDashboard() {
 
   return (
     <Page>
-      <PageHeader title={desk ? `${labelOf(service)}, ${deskName(desk)}` : labelOf(service)} sub={`${waiting.length} waiting, signed in as ${staff.displayName || staff.username}`}>
+      <PageHeader title={labelOf(service)} sub={<>{waiting.length} waiting<span className="lg:hidden">, signed in as {staff.displayName || staff.username}</span></>}>
         <label className="flex items-center gap-2 text-sm font-semibold">
           My desk <DeskField value={desk} label="My desk" save={saveDesk} onError={setError} className="!w-24" />
         </label>
-        {!loading && <Chip tone={paused || counterPaused ? 'warn' : 'success'}>{paused ? 'Queue paused' : counterPaused ? 'Counter paused' : 'Open'}</Chip>}
+        {!loading && <Chip tone={paused || counterPaused ? 'warn' : 'success'}>{paused || counterPaused ? 'Paused' : 'Open'}</Chip>}
       </PageHeader>
 
       <div className="space-y-2 mb-4 empty:hidden">
