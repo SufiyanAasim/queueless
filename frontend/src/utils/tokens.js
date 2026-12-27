@@ -3,11 +3,14 @@ import { getServices, getServiceLabel } from './industry.js';
 /** Priority and referred tokens are served before regular ones. */
 export const isPriorityTier = (t) => t.priority === 'priority' || t.referred === true;
 
+/** The number, unless its holder let others go first. */
+const placeOf = (t) => t.place ?? t.number;
+
 /** Same serving order as the server: priority tier first, then by number. */
 export function compareTokens(a, b) {
   const ap = isPriorityTier(a), bp = isPriorityTier(b);
   if (ap !== bp) return ap ? -1 : 1;
-  return a.number - b.number;
+  return placeOf(a) - placeOf(b);
 }
 
 export function waitingFor(tokens, service) {
@@ -52,12 +55,14 @@ export function withStranded(services, tokens, industry) {
 export const latestCalled = (tokens) =>
   tokens.filter(t => t.status === 'called').sort((a, b) => (b.calledAt || 0) - (a.calledAt || 0))[0] || null;
 
+const plain = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+
 /** "12 min", "1 h 5 min". Anything under a minute reads "under 1 min". */
-export function formatMinutes(seconds) {
+export function formatMinutes(seconds, t = plain) {
   const m = Math.round((seconds || 0) / 60);
-  if (m < 1) return 'under 1 min';
-  if (m < 60) return `${m} min`;
-  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+  if (m < 1) return t('under 1 min', {});
+  if (m < 60) return t('{m} min', { m });
+  return m % 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }) : t('{h} h', { h: m / 60 });
 }
 
 export const waitedFor = (token, now = Date.now()) => formatMinutes((now - token.issuedAt) / 1000);

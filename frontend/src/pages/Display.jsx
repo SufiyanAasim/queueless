@@ -1,16 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { isPriorityTier, latestCalled, tokenCode, withStranded } from '../utils/tokens.js';
+import { useVoiceCalls, VOICE_CHOICES } from '../hooks/useVoiceCalls.js';
+import LanguageButton from '../components/LanguageButton.jsx';
 import { useNow } from '../components/LiveTimer.jsx';
 import { Chip } from '../components/ui.jsx';
+
+/** True for a while after someone touches the mouse, keyboard or screen. */
+function useAttended(ms = 10_000) {
+  const [attended, setAttended] = useState(true);
+  useEffect(() => {
+    let timer = setTimeout(() => setAttended(false), ms);
+    const wake = () => { setAttended(true); clearTimeout(timer); timer = setTimeout(() => setAttended(false), ms); };
+    const events = ['pointermove', 'pointerdown', 'keydown'];
+    events.forEach(e => window.addEventListener(e, wake));
+    return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, wake)); };
+  }, [ms]);
+  return attended;
+}
 
 /** Wall screen: the latest call as large as it can be, every other counter beside it. */
 export default function Display() {
   const { state, tokens, announcement, loading, error } = useQueueState();
   const cfg = useAppConfig();
   const { services: active, labelOf } = useQueues();
+  const { lang, dir, t, locale } = useLanguage();
+  const attended = useAttended();
   const now = useNow(1000);
   const [flash, setFlash] = useState(null);
   const seen = useRef(null);
@@ -23,6 +41,8 @@ export default function Display() {
   const paused = state?.status === 'paused';
   // Say nothing about counters until the queue has loaded once.
   const known = Boolean(state);
+
+  const voice = useVoiceCalls({ called: list.filter(o => o.status === 'called'), labelOf, industry: cfg.industry, ready: !loading && known });
 
   // Pulse on a new call, but not for the one already up when the screen starts.
   const callKey = latest ? `${latest.id}:${latest.calledAt}` : '';
@@ -40,16 +60,27 @@ export default function Display() {
   const dense = others.length > 6;
 
   return (
-    <div className="dark min-h-screen flex flex-col gap-4 p-4 lg:p-6 text-ink" style={{ background: 'linear-gradient(150deg, #172027, #10161b 45%, #1f1b1a)' }}>
+    <div lang={lang} dir={dir} className="dark min-h-screen flex flex-col gap-4 p-4 lg:p-6 text-ink" style={{ background: 'linear-gradient(150deg, #172027, #10161b 45%, #1f1b1a)' }}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
           <h1 className="text-2xl lg:text-3xl font-semibold tracking-[-0.02em]">{cfg.orgName}</h1>
           {cfg.location && <div className="text-graphite">{cfg.location}</div>}
         </div>
-        <div className="flex items-center gap-3">
-          {paused && <Chip tone="warn" className="!text-base !px-3 !py-2">Queue paused</Chip>}
-          {error && <Chip tone="warn" className="!text-base !px-3 !py-2">Reconnecting</Chip>}
-          <div className="text-3xl lg:text-4xl font-semibold tracking-[-0.03em]">{new Date(now).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Set up once, then out of the way: the controls fade when nobody is at the screen. */}
+          <div className={`flex items-center gap-2 transition-opacity duration-500 focus-within:opacity-100 ${attended ? '' : 'opacity-0'}`}>
+            {voice.supported && (
+              <select aria-label={t('Voice calls')} value={voice.choice} onChange={e => voice.choose(e.target.value)} className="field !w-auto text-sm font-semibold">
+                {VOICE_CHOICES.map(([value, text]) => <option key={value} value={value}>{t(text)}</option>)}
+              </select>
+            )}
+            <LanguageButton />
+          </div>
+          {voice.needsTouch && <Chip tone="warn" className="!text-base !px-3 !py-2">{t('Click the screen once to turn on the sound')}</Chip>}
+          {voice.missingUrdu && attended && <Chip tone="warn" className="!text-sm !px-3 !py-2 !whitespace-normal">{t('This device has no Urdu voice installed')}</Chip>}
+          {paused && <Chip tone="warn" className="!text-base !px-3 !py-2">{t('Queue paused')}</Chip>}
+          {error && <Chip tone="warn" className="!text-base !px-3 !py-2">{t('Reconnecting')}</Chip>}
+          <div dir="ltr" className="text-3xl lg:text-4xl font-semibold tracking-[-0.03em]">{new Date(now).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</div>
         </div>
       </header>
 
@@ -57,19 +88,19 @@ export default function Display() {
         <section aria-live="polite" className={`panel p-6 lg:p-10 flex flex-col justify-center ${flash && flash === callKey ? 'animate-called' : ''}`}>
           {latest ? (
             <>
-              <div className="text-xl lg:text-3xl font-medium text-graphite">Now serving</div>
+              <div className="text-xl lg:text-3xl font-medium text-graphite">{t('Now serving')}</div>
               <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: 'clamp(5rem, 17vw, 21rem)' }}>{tokenCode(latest, cfg.industry)}</div>
-              <div className="mt-4 text-2xl lg:text-5xl font-semibold tracking-[-0.025em]">Please go to {labelOf(latest.service)}</div>
+              <div className="mt-4 text-2xl lg:text-5xl font-semibold tracking-[-0.025em]">{t('Please go to {service}', { service: t(labelOf(latest.service)) })}</div>
             </>
           ) : (
             <>
-              <div className="text-4xl lg:text-7xl font-semibold tracking-[-0.03em]">{paused ? 'The queue is paused' : 'Welcome'}</div>
-              <div className="mt-4 text-xl lg:text-3xl text-graphite">{cfg.displayMessage || 'Your number will appear here when it is called.'}</div>
+              <div className="text-4xl lg:text-7xl font-semibold tracking-[-0.03em]">{t(paused ? 'The queue is paused' : 'Welcome')}</div>
+              <div className="mt-4 text-xl lg:text-3xl text-graphite"><bdi>{cfg.displayMessage || t('Your number will appear here when it is called.')}</bdi></div>
             </>
           )}
         </section>
 
-        <section aria-label="Other counters" className="panel overflow-hidden flex flex-col">
+        <section aria-label={t('Other counters')} className="panel overflow-hidden flex flex-col">
           <ul className={`flex-1 grid auto-rows-fr ${dense ? 'sm:grid-cols-2' : ''}`}>
             {others.map(s => {
               const called = list.find(t => t.status === 'called' && t.service === s.id);
@@ -78,11 +109,11 @@ export default function Display() {
               return (
                 <li key={s.id} className={`px-5 py-3 border-b border-rule ${dense ? '' : 'flex items-center justify-between gap-4'}`}>
                   <div className="min-w-0">
-                    <div className="text-lg lg:text-xl font-semibold truncate">{s.title}</div>
-                    <div className="text-graphite">{!known ? '\u00a0' : closed ? 'Paused' : count ? `${count} waiting` : 'No wait'}</div>
+                    <div className="text-lg lg:text-xl font-semibold truncate">{t(s.title)}</div>
+                    <div className="text-graphite">{!known ? '\u00a0' : closed ? t('Paused') : count ? t('{n} waiting', { n: count }) : t('No wait')}</div>
                   </div>
                   <div className={`font-semibold tracking-[-0.04em] leading-tight ${dense ? 'text-3xl' : 'text-4xl lg:text-5xl'} ${called ? '' : 'text-ash'}`}>
-                    {called ? tokenCode(called, cfg.industry) : known ? 'Free' : '\u00a0'}
+                    {called ? tokenCode(called, cfg.industry) : known ? t('Free') : '\u00a0'}
                   </div>
                 </li>
               );
@@ -92,8 +123,8 @@ export default function Display() {
       </main>
 
       <footer className="panel px-5 py-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-lg lg:text-xl">
-        <span className="font-medium">{announcement?.message || (latest && cfg.displayMessage) || 'Follow your place from your phone with the link on your token.'}</span>
-        {known && <span className="text-graphite whitespace-nowrap">{waiting.length} {waiting.length === 1 ? 'person' : 'people'} waiting{priority > 0 && `, ${priority} priority`}</span>}
+        <span className="font-medium"><bdi>{announcement?.message || (latest && cfg.displayMessage) || t('Follow your place from your phone with the link on your token.')}</bdi></span>
+        {known && <span className="text-graphite whitespace-nowrap">{t('{n} waiting', { n: waiting.length })}{priority > 0 && `${t(', ')}${t('{n} priority', { n: priority })}`}</span>}
       </footer>
     </div>
   );

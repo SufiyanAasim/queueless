@@ -1,5 +1,6 @@
 /** Small building blocks shared by every screen. */
 import { useContext } from 'react';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { ShellActions } from './shellContext.js';
 
 const PATHS = {
@@ -149,13 +150,15 @@ const STATUS = {
 };
 
 export function TokenStatus({ status }) {
+  const { t } = useLanguage();
   const [text, tone] = STATUS[status] || [status, ''];
-  return <Chip tone={tone}>{text}</Chip>;
+  return <Chip tone={tone}>{t(text)}</Chip>;
 }
 
 /** Marks why a token is ahead of the regular order. */
 export function TierChip({ token }) {
-  if (token.referred) return <Chip tone="accent">Referred</Chip>;
-  if (token.priority === 'priority') return <Chip tone="warn">Priority</Chip>;
+  const { t } = useLanguage();
+  if (token.referred) return <Chip tone="accent">{t('Referred')}</Chip>;
+  if (token.priority === 'priority') return <Chip tone="warn">{t('Priority')}</Chip>;
   return null;
 }

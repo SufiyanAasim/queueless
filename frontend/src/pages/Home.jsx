@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
@@ -11,6 +12,7 @@ const SHOWN = 5;
 
 export default function Home() {
   const cfg = useAppConfig();
+  const { t } = useLanguage();
   const { services } = useQueues();
   const { state, tokens, loading, error } = useQueueState();
   const [qr, setQr] = useState(null);
@@ -33,56 +35,56 @@ export default function Home() {
     <div className="my-auto grid lg:grid-cols-[1.15fr_1fr] gap-8 lg:gap-16 xl:gap-24 items-center">
       <div>
         <h1 className="text-[40px] sm:text-[56px] lg:text-[64px] xl:text-[80px] 2xl:text-[96px] leading-[1.01] font-semibold tracking-[-0.04em]">
-          Take a token. Skip the waiting room.
+          {t('Take a token. Skip the waiting room.')}
         </h1>
         <p className="mt-5 xl:mt-7 text-lg xl:text-xl text-graphite leading-relaxed max-w-lg">
-          Join the queue from your phone, watch your place move, and walk up when your number is called.
+          {t('Join the queue from your phone, watch your place move, and walk up when your number is called.')}
         </p>
         <div className="mt-7 flex flex-wrap gap-2.5">
-          <Link to="/take" className="btn-primary btn-lg">Take a token</Link>
-          <Link to="/book" className="btn-secondary btn-lg">Book a visit</Link>
+          <Link to="/take" className="btn-primary btn-lg">{t('Take a token')}</Link>
+          <Link to="/book" className="btn-secondary btn-lg">{t('Book a visit')}</Link>
         </div>
         <p className="mt-4 text-sm text-graphite">
-          Free, with no app and no sign in. <Link to="/lookup" className="link">I already have a token</Link>
+          {t('Free, with no app and no sign in.')} <Link to="/lookup" className="link">{t('I already have a token')}</Link>
         </p>
       </div>
 
-      <section aria-label="The queue right now" className="panel p-5 sm:p-6 xl:p-8">
+      <section aria-label={t('The queue right now')} className="panel p-5 sm:p-6 xl:p-8">
         <div className="flex items-center justify-between">
-          <h2 className="section-title">Right now</h2>
-          {known && <Chip tone={paused ? 'warn' : 'success'}>{paused ? 'Paused' : 'Open'}</Chip>}
+          <h2 className="section-title">{t('Right now')}</h2>
+          {known && <Chip tone={paused ? 'warn' : 'success'}>{t(paused ? 'Paused' : 'Open')}</Chip>}
         </div>
         {(loading || known) && <div className="mt-4 flex items-end justify-between gap-4">
           <div>
-            <div className="label">Now serving</div>
+            <div className="label">{t('Now serving')}</div>
             <div className={`font-semibold leading-none tracking-[-0.045em] text-[64px] sm:text-[84px] xl:text-[104px] ${serving ? 'text-accent' : 'text-ash'}`}>
-              {serving ? tokenCode(serving, cfg.industry) : known ? 'None' : '\u00a0'}
+              {serving ? tokenCode(serving, cfg.industry) : known ? t('None') : '\u00a0'}
             </div>
           </div>
-          <div className="text-right pb-1">
-            <div className="label">Waiting</div>
+          <div className="text-end pb-1">
+            <div className="label">{t('Waiting')}</div>
             <div className="text-[40px] font-semibold leading-none tracking-[-0.03em]">{known ? total : '\u00a0'}</div>
           </div>
         </div>}
-        {!loading && !known && <p className="mt-4 text-sm text-graphite">Live figures are not available right now. You can still take a token.</p>}
+        {!loading && !known && <p className="mt-4 text-sm text-graphite">{t('Live figures are not available right now. You can still take a token.')}</p>}
         <ul className="mt-5 border-t border-rule rows">
           {shown.map(s => (
             <li key={s.id} className="flex items-baseline gap-3 py-2.5 xl:py-3.5">
-              <span className="flex-1 font-semibold">{s.title}</span>
-              {s.count > 0 && <span className="text-sm text-graphite">{s.count} waiting</span>}
-              <span className="text-sm w-24 text-right">{!known ? '' : state.pausedServices?.includes(s.id) ? 'Paused' : s.count ? `about ${formatMinutes(s.waitSeconds)}` : 'No wait'}</span>
+              <span className="flex-1 font-semibold">{t(s.title)}</span>
+              {s.count > 0 && <span className="text-sm text-graphite">{t('{n} waiting', { n: s.count })}</span>}
+              <span className="text-sm min-w-24 text-end">{!known ? '' : state.pausedServices?.includes(s.id) ? t('Paused') : s.count ? t('about {time}', { time: formatMinutes(s.waitSeconds, t) }) : t('No wait')}</span>
             </li>
           ))}
         </ul>
         {waits.length > SHOWN && (
-          <Link to="/take" className="link text-sm inline-block pt-1">See all {waits.length} services</Link>
+          <Link to="/take" className="link text-sm inline-block pt-1">{t('See all {n} services', { n: waits.length })}</Link>
         )}
         {qr && (
           <div className="mt-4 pt-4 border-t border-rule hidden sm:flex items-center gap-4">
-            <img src={qr} alt="QR code that opens the token page" className="w-[76px] h-[76px] rounded-control" />
+            <img src={qr} alt={t('QR code that opens the token page')} className="w-[76px] h-[76px] rounded-control" />
             <div>
-              <div className="font-semibold">Scan to join from your phone</div>
-              <div className="text-sm text-graphite">Point the camera here to pick a service.</div>
+              <div className="font-semibold">{t('Scan to join from your phone')}</div>
+              <div className="text-sm text-graphite">{t('Point the camera here to pick a service.')}</div>
             </div>
           </div>
         )}

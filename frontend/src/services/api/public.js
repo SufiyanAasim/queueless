@@ -12,6 +12,7 @@ export const apiTakeToken = (service, email, priority, groupSize, patientName) =
 
 export const apiTokenStatus    = (id) => api.get(`/tokens/${id}`).then(r => r.data);
 export const apiRequeueToken   = (id) => api.post(`/tokens/${id}/requeue`).then(r => r.data);
+export const apiDelayToken     = (id) => api.post(`/tokens/${id}/late`).then(r => r.data);
 export const apiPublicConfig   = () => api.get('/config').then(r => r.data);
 export const apiSubmitFeedback = (tokenId, rating, comment) =>
   api.post('/feedback', { tokenId, rating, comment }).then(r => r.data);

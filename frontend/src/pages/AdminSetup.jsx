@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { publishAppConfig, useAppConfig } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
-import { apiUpdateConfig } from '../services/api.js';
+import { apiAdminConfig, apiSendSummary, apiUpdateConfig } from '../services/api.js';
 import { INDUSTRY_PROFILES } from '../utils/industry.js';
 import { apiError } from '../utils/tokens.js';
 import { Field, Notice, Page, PageHeader } from '../components/ui.jsx';
@@ -14,7 +14,9 @@ const CITIES = [
   'Abbottabad', 'Mardan', 'Gujrat', 'Larkana', 'Sheikhupura',
 ];
 
-const toForm = (cfg) => ({
+const toForm = (cfg, summary) => ({
+  summaryEmails: summary?.summaryEmails?.join(', ') || '',
+  summaryTime: summary?.summaryTime || '',
   industry: cfg.industry || 'general',
   orgName: cfg.orgName && cfg.orgName !== 'QueueLess' ? cfg.orgName : '',
   location: cfg.location || '',
@@ -30,11 +32,17 @@ export default function AdminSetup() {
   const [edits, setEdits] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  // The summary addresses are not part of the public settings, so they load apart.
+  const [summary, setSummary] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(null);
+
+  useEffect(() => { if (user) apiAdminConfig().then(setSummary).catch(() => setSummary(false)); }, [Boolean(user)]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
 
   // Saved settings with this person's unsaved edits on top.
-  const form = { ...toForm(cfg), ...edits };
+  const form = { ...toForm(cfg, summary), ...edits };
   const set = (k) => (e) => { setEdits(f => ({ ...f, [k]: e.target.value })); setMessage(null); };
 
   const save = async (e) => {
@@ -50,7 +58,13 @@ export default function AdminSetup() {
       autoResetTime: form.autoResetTime || null,
     };
     try {
-      await apiUpdateConfig(next.industry, next.orgName, next.location, next.displayMessage, next.slaMinutes, next.autoResetTime);
+      const saved = await apiUpdateConfig({
+        ...next,
+        // Left alone unless this page has read them.
+        ...(summary && { summaryEmails: form.summaryEmails.split(/[\s,;]+/).filter(Boolean), summaryTime: form.summaryTime || null }),
+      });
+      if (summary) setSummary({ ...summary, summaryEmails: saved.summaryEmails, summaryTime: saved.summaryTime });
+      setSent(null);
       publishAppConfig({ ...cfg, ...next });
       setEdits({});
       setMessage(['success', 'Settings saved.']);
@@ -58,6 +72,17 @@ export default function AdminSetup() {
       setMessage(['error', apiError(err, 'The settings could not be saved. Please try again.')]);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const sendNow = async () => {
+    setSending(true);
+    try {
+      setSent(['success', (await apiSendSummary()).message]);
+    } catch (err) {
+      setSent(['error', apiError(err, 'The summary could not be sent. Check the SMTP settings on the server.')]);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -108,6 +133,25 @@ export default function AdminSetup() {
               </Field>
             </div>
           </div>
+        </section>
+
+        <section className="panel panel-pad xl:col-span-2">
+          <h2 className="section-title">Daily summary by email</h2>
+          <p className="mt-1 mb-4 text-sm text-graphite">Tokens issued and served, waiting times, the busiest hour and the day's rating. Totals only, no customer names.</p>
+          <div className="grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-x-4 gap-y-5">
+            <Field label="Send it to" hint="Up to 5 addresses, separated by commas.">
+              <input value={form.summaryEmails} onChange={set('summaryEmails')} disabled={!summary} maxLength={600} placeholder="manager@example.com" className="field" />
+            </Field>
+            <Field label="Every day at" hint="Pakistan time. If the queue resets earlier, it goes out just before that.">
+              <input type="time" value={form.summaryTime} onChange={set('summaryTime')} disabled={!summary} className="field" />
+            </Field>
+          </div>
+          {summary && !summary.emailReady && <Notice className="mt-4">The server has no email account yet, so nothing is sent. Add the SMTP settings from the deployment guide.</Notice>}
+          {summary === false && <Notice tone="error" className="mt-4">These settings could not be loaded. Reload the page to change them.</Notice>}
+          {sent && <Notice tone={sent[0]} className="mt-4">{sent[1]}</Notice>}
+          {summary?.emailReady && summary.summaryEmails?.length > 0 && (
+            <button type="button" onClick={sendNow} disabled={sending || 'summaryEmails' in edits} className="btn-secondary mt-4">{sending ? 'Sending…' : "Send today's now"}</button>
+          )}
         </section>
 
         <div className="xl:col-span-2 space-y-4">

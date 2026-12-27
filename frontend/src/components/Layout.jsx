@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useStaff } from '../context/StaffContext.jsx';
+import { EnglishOnly, useLanguage } from '../context/LanguageContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useDismiss } from '../hooks/useDismiss.js';
@@ -13,6 +14,7 @@ import { ROLE_NAME } from '../utils/roles.js';
 import AssistantDock from './AssistantDock.jsx';
 import Backdrop from './Backdrop.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
+import LanguageButton from './LanguageButton.jsx';
 import MessagingDeck from './MessagingDeck.jsx';
 import NotificationBell from './NotificationBell.jsx';
 import QueueStatusStrip from './QueueStatusStrip.jsx';
@@ -54,6 +56,8 @@ const PUBLIC_NAV = [
 
 const SHARED_PORTAL = ['/assistant', '/files', '/notifications'];
 const SIGN_IN = ['/admin/login', '/staff/login'];
+// Pages inside the customer frame that are not translated.
+const ENGLISH_ONLY = /^\/(credits|share|admin|staff)/;
 
 /** Which frame a page gets: 'bare', 'admin', 'staff' or 'public'. */
 function shellFor(pathname, user, staff) {
@@ -65,9 +69,9 @@ function shellFor(pathname, user, staff) {
   return 'public';
 }
 
-function ThemeButton() {
+function ThemeButton({ t = (text) => text }) {
   const { dark, toggle } = useTheme();
-  const label = dark ? 'Use light theme' : 'Use dark theme';
+  const label = t(dark ? 'Use light theme' : 'Use dark theme');
   return (
     <button onClick={toggle} className="btn-icon" aria-label={label} title={label}>
       <Icon name={dark ? 'sun' : 'moon'} />
@@ -135,7 +139,7 @@ function Footer({ docked = false, className = '' }) {
   );
 }
 
-function PublicFooter({ cfg, docked, portal }) {
+function PublicFooter({ cfg, docked, portal, t }) {
   const link = 'inline-block py-1 text-graphite hover:text-ink';
   return (
     <footer className={`bar border-t border-rule text-sm print:hidden ${docked ? 'pb-16' : ''}`}>
@@ -143,25 +147,25 @@ function PublicFooter({ cfg, docked, portal }) {
         <div>
           <Wordmark className="text-xl" />
           <p className="mt-2 text-graphite max-w-md">
-            {cfg.orgName !== 'QueueLess' ? `The queue for ${cfg.orgName}${cfg.location ? `, ${cfg.location}` : ''}.` : 'Tokens, bookings and live waiting times.'}
+            {cfg.orgName !== 'QueueLess' ? t('The queue for {name}.', { name: [cfg.orgName, cfg.location].filter(Boolean).join(', ') }) : t('Tokens, bookings and live waiting times.')}
           </p>
         </div>
-        <nav aria-label="Customers">
-          <div className="mb-1 font-semibold">Customers</div>
-          {PUBLIC_NAV.map(([to, label]) => <div key={to}><Link to={to} className={link}>{label}</Link></div>)}
+        <nav aria-label={t('Customers')}>
+          <div className="mb-1 font-semibold">{t('Customers')}</div>
+          {PUBLIC_NAV.map(([to, label]) => <div key={to}><Link to={to} className={link}>{t(label)}</Link></div>)}
         </nav>
-        <nav aria-label="Organisation">
-          <div className="mb-1 font-semibold">Organisation</div>
-          <div><Link to={portal[0]} className={link}>{portal[1]}</Link></div>
-          {!portal[2] && <div><Link to="/admin/login" className={link}>Admin sign in</Link></div>}
-          <div><Link to="/display" className={link}>Display board</Link></div>
-          <div><Link to="/credits" className={link}>Credits</Link></div>
+        <nav aria-label={t('Organisation')}>
+          <div className="mb-1 font-semibold">{t('Organisation')}</div>
+          <div><Link to={portal[0]} className={link}>{t(portal[1])}</Link></div>
+          {!portal[2] && <div><Link to="/admin/login" className={link}>{t('Admin sign in')}</Link></div>}
+          <div><Link to="/display" className={link}>{t('Display board')}</Link></div>
+          <div><Link to="/credits" className={link}>{t('Credits')}</Link></div>
         </nav>
       </div>
       <div className="border-t border-rule">
         <div className="gutter py-4 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-graphite">
-          <span>QueueLess {RELEASE_BADGE}</span>
-          <span>Developed by Mohammad Sufiyan Aasim</span>
+          <span dir="ltr">QueueLess {RELEASE_BADGE}</span>
+          <span dir="ltr">Developed by Mohammad Sufiyan Aasim</span>
         </div>
       </div>
     </footer>
@@ -174,6 +178,7 @@ export default function Layout({ children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const cfg = useAppConfig();
+  const { lang, dir, t } = useLanguage();
   const wide = useMediaQuery('(min-width: 1024px)');
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -182,7 +187,9 @@ export default function Layout({ children }) {
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
   const shell = shellFor(pathname, user, staff);
-  const content = <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+  const english = ENGLISH_ONLY.test(pathname);
+  const page = <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+  const content = english ? <EnglishOnly>{page}</EnglishOnly> : page;
   if (shell === 'bare') return <><Backdrop />{content}</>;
 
   const signOut = (area) => {
@@ -290,31 +297,32 @@ export default function Layout({ children }) {
 
   const portal = user ? ['/admin', 'Open dashboard', true] : staff ? ['/staff', 'My counter', true] : ['/staff/login', 'Staff sign in'];
   return (
-    <div className="min-h-screen flex flex-col">
+    <div lang={lang} dir={dir} className="min-h-screen flex flex-col">
       <Backdrop />
       <header className="bar border-b border-rule sticky top-0 z-40 print:hidden">
         <div className="gutter flex items-center gap-2 min-h-[64px]">
           <Link to="/" aria-label="QueueLess home"><Wordmark className="text-xl sm:text-[23px]" /></Link>
-          <nav aria-label="Main" className="hidden lg:flex items-center gap-1 pl-6 flex-1">
-            {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{label}</NavLink>)}
+          <nav aria-label="Main" className="hidden lg:flex items-center gap-1 ps-6 flex-1">
+            {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{t(label)}</NavLink>)}
           </nav>
           <span className="flex-1 lg:hidden" />
-          <ThemeButton />
-          <Link to={portal[0]} className="btn-secondary hidden sm:inline-flex">{portal[1]}</Link>
+          <LanguageButton />
+          <ThemeButton t={t} />
+          <Link to={portal[0]} className="btn-secondary hidden sm:inline-flex">{t(portal[1])}</Link>
           {menuButton}
         </div>
         {menuOpen && !wide && (
           <nav aria-label="Main" className="px-1 sm:px-3 pb-3">
-            {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{label}</NavLink>)}
-            <NavLink to={portal[0]} className={navClass}>{portal[1]}</NavLink>
-            {!user && <NavLink to="/admin/login" className={navClass}>Admin sign in</NavLink>}
+            {PUBLIC_NAV.map(([to, label]) => <NavLink key={to} to={to} className={navClass}>{t(label)}</NavLink>)}
+            <NavLink to={portal[0]} className={navClass}>{t(portal[1])}</NavLink>
+            {!user && <NavLink to="/admin/login" className={navClass}>{t('Admin sign in')}</NavLink>}
           </nav>
         )}
       </header>
       {!SIGN_IN.includes(pathname) && <QueueStatusStrip />}
-      <main className="gutter flex-1 pt-8 pb-14 lg:pt-12 flex flex-col [&>*]:w-full">{content}</main>
-      <PublicFooter cfg={cfg} portal={portal} docked={Boolean(docks)} />
-      {docks}
+      <main {...(english ? { lang: 'en', dir: 'ltr' } : {})} className="gutter flex-1 pt-8 pb-14 lg:pt-12 flex flex-col [&>*]:w-full">{content}</main>
+      <PublicFooter cfg={cfg} portal={portal} docked={Boolean(docks)} t={t} />
+      {docks && <div lang="en" dir="ltr">{docks}</div>}
     </div>
   );
 }
