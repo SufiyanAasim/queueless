@@ -1,6 +1,6 @@
 {
   "name": "queueless-frontend",
-  "version": "1.6.0",
+  "version": "1.6.5",
   "description": "QueueLess - React frontend. Owner: Mohammad Sufiyan Aasim (Frontend Module).",
   "private": true,
   "type": "module",
@@ -33,6 +33,7 @@
     "vite": "^8.3.0"
   },
   "overrides": {
-    "react-router": "^8.3.0"
+    "react-router": "^8.3.0",
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
