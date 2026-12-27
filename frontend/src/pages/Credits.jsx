@@ -54,7 +54,7 @@ export default function Credits() {
   return (
     <Page className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-start">
       <div>
-      <h1 className="text-[34px] sm:text-[46px] leading-tight font-semibold tracking-[-0.035em]">Developed by Mohammad Sufiyan Aasim</h1>
+      <h1 className="text-[34px] sm:text-[46px] leading-tight font-semibold tracking-[-0.035em]">Developed by Muhammad Sufiyan Aasim</h1>
       <p className="mt-3 text-lg text-graphite max-w-2xl">
         QueueLess is a cloud based token and queue management system, designed, built and delivered end to end: architecture,
         backend, live cloud infrastructure, frontend, analytics and the delivery pipeline.
@@ -62,12 +62,12 @@ export default function Credits() {
 
       <section className="panel mt-8 p-5 sm:p-6 flex flex-col sm:flex-row gap-5">
         {photoOk ? (
-          <img src="https://github.com/SufiyanAasim.png" alt="Mohammad Sufiyan Aasim" onError={() => setPhotoOk(false)} className="w-24 h-24 shrink-0 object-cover rounded-control" />
+          <img src="https://github.com/SufiyanAasim.png" alt="Muhammad Sufiyan Aasim" onError={() => setPhotoOk(false)} className="w-24 h-24 shrink-0 object-cover rounded-control" />
         ) : (
           <div aria-hidden="true" className="w-24 h-24 shrink-0 grid place-items-center rounded-control bg-ink text-ground text-3xl font-semibold">MS</div>
         )}
         <div>
-          <h2 className="text-xl font-semibold">Mohammad Sufiyan Aasim</h2>
+          <h2 className="text-xl font-semibold">Muhammad Sufiyan Aasim</h2>
           <p className="text-graphite">Software Engineer</p>
           <p className="mt-2 text-sm">Data Sciences, AI/MLOps Engineering, Software Quality Assurance (SQA), Full-Stack and Cloud</p>
           <div className="mt-4 flex flex-wrap gap-2">

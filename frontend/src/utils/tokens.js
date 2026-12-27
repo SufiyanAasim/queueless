@@ -1,9 +1,10 @@
 import { getServices, getServiceLabel } from './industry.js';
+import { unavailable } from './availability.js';
 
 /** Priority and referred tokens are served before regular ones. */
 export const isPriorityTier = (t) => t.priority === 'priority' || t.referred === true;
 
-/** The number, unless its holder let others go first. */
+/** The number, unless its holder was moved. */
 const placeOf = (t) => t.place ?? t.number;
 
 /** Same serving order as the server: priority tier first, then by number. */
@@ -13,9 +14,46 @@ export function compareTokens(a, b) {
   return placeOf(a) - placeOf(b);
 }
 
-export function waitingFor(tokens, service) {
-  return tokens.filter(t => t.status === 'waiting' && t.service === service).sort(compareTokens);
+/**
+ * One counter's line in calling order, by the same rules as the server's
+ * line.service.js. With `ratio`, a regular token is called after that many
+ * priority tokens in a row. `run` is how many have been called so far.
+ */
+export function orderLine(waiting, ratio, run = 0) {
+  const sorted = [...waiting].sort(compareTokens);
+  if (!ratio) return sorted;
+  const priority = sorted.filter(isPriorityTier);
+  const regular = sorted.filter(t => !isPriorityTier(t));
+  const out = [];
+  let inARow = run;
+  while (priority.length || regular.length) {
+    if (regular.length && (!priority.length || inARow >= ratio)) {
+      out.push(regular.shift());
+      inARow = 0;
+    } else {
+      out.push(priority.shift());
+      inARow = regular.length ? inARow + 1 : 0;
+    }
+  }
+  return out;
 }
+
+export function waitingFor(tokens, service, cfg, state) {
+  return orderLine(tokens.filter(t => t.status === 'waiting' && t.service === service), cfg?.priorityRatio, state?.turns?.[service]);
+}
+
+/** Everyone being served at a counter, one per desk. */
+export const calledFor = (tokens, service) =>
+  tokens.filter(t => t.status === 'called' && t.service === service).sort((a, b) => a.calledAt - b.calledAt);
+
+/** Desks share one line, so the wait is split between them. */
+export const desksFor = (tokens, service) => Math.max(1, calledFor(tokens, service).length);
+
+/** "4" reads "Desk 4". Anything else, such as "Room 4", stays as typed, on one line. */
+export const deskName = (desk, t = plain) => (/^\d+$/.test(desk) ? t('Desk\u00a0{n}', { n: desk }) : desk.replace(/ /g, '\u00a0'));
+
+/** When a number was last announced. */
+export const announcedAt = (t) => t.recalledAt || t.calledAt || 0;
 
 /** Letters shown before the number: the queue's own prefix, or its initial. */
 export function servicePrefix(service, industry) {
@@ -33,11 +71,13 @@ export function tokenCode(token, industry) {
   return `${servicePrefix(issuedBy, industry)}-${String(token.number).padStart(3, '0')}`;
 }
 
-/** People waiting and the expected wait for each service, from live tokens. */
-export function serviceWaits(services, tokens, cfg) {
+/** People waiting, the expected wait, and why a service gives no tokens right now. */
+export function serviceWaits(services, tokens, cfg, priority = false) {
   return services.map(s => {
     const count = tokens.filter(t => t.status === 'waiting' && t.service === s.id).length;
-    return { ...s, count, waitSeconds: count * (s.avgServiceSeconds || cfg.serviceSeconds?.[s.id] || cfg.avgServiceSeconds || 180) };
+    const each = s.avgServiceSeconds || cfg.serviceSeconds?.[s.id] || cfg.avgServiceSeconds || 180;
+    const waitSeconds = (count * each) / desksFor(tokens, s.id);
+    return { ...s, count, waitSeconds, reason: unavailable({ service: s, count, waitSeconds, lastTokens: cfg.lastTokens, priority }) };
   });
 }
 
@@ -51,9 +91,9 @@ export function withStranded(services, tokens, industry) {
   return [...services, ...extra.map(id => ({ id, title: getServiceLabel(id, industry), desc: 'Closed to new customers', closed: true }))];
 }
 
-/** The token called most recently, across every counter. */
+/** The token announced most recently, across every counter. */
 export const latestCalled = (tokens) =>
-  tokens.filter(t => t.status === 'called').sort((a, b) => (b.calledAt || 0) - (a.calledAt || 0))[0] || null;
+  tokens.filter(t => t.status === 'called').sort((a, b) => announcedAt(b) - announcedAt(a))[0] || null;
 
 const plain = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
 

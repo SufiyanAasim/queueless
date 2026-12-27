@@ -27,7 +27,7 @@ export default function QueueForm({ initial, onSubmit, onCancel, busy, submitLab
         <Field label="Token letters" hint="1 to 4 letters or digits shown before the number, such as EY-014.">
           <input value={form.prefix} onChange={set('prefix')} maxLength={4} placeholder="EY" className="field uppercase" />
         </Field>
-        <Field label="Capacity" hint="Optional. Flags the queue when this many people are waiting.">
+        <Field label="Capacity" hint="Optional. New tokens stop when this many people are waiting. Priority customers are always let in.">
           <input type="number" min="0" value={form.capacity} onChange={set('capacity')} placeholder="No limit" className="field" />
         </Field>
         <Field label="Average service time, in seconds" hint="Used for wait estimates. Leave empty to use the general average.">
@@ -36,6 +36,7 @@ export default function QueueForm({ initial, onSubmit, onCancel, busy, submitLab
         <div className="grid grid-cols-2 gap-3">
           <Field label="Opens"><input type="time" value={form.open} onChange={set('open')} className="field" /></Field>
           <Field label="Closes"><input type="time" value={form.close} onChange={set('close')} className="field" /></Field>
+          <p className="field-hint col-span-2">Pakistan time. Customers can only take tokens between these times.</p>
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}

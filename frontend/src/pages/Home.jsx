@@ -6,6 +6,9 @@ import { useQueueState } from '../hooks/useQueueState.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { formatMinutes, latestCalled, serviceWaits, tokenCode } from '../utils/tokens.js';
+import { REASON_LABEL } from '../utils/availability.js';
+import BusyHours from '../components/BusyHours.jsx';
+import { useNow } from '../components/LiveTimer.jsx';
 import { Chip } from '../components/ui.jsx';
 
 const SHOWN = 5;
@@ -16,6 +19,7 @@ export default function Home() {
   const { services } = useQueues();
   const { state, tokens, loading, error } = useQueueState();
   const [qr, setQr] = useState(null);
+  useNow(30_000);
 
   useEffect(() => {
     // Dark on white in both themes: some phone cameras cannot read an inverted code.
@@ -47,6 +51,7 @@ export default function Home() {
         <p className="mt-4 text-sm text-graphite">
           {t('Free, with no app and no sign in.')} <Link to="/lookup" className="link">{t('I already have a token')}</Link>
         </p>
+        <BusyHours hours={cfg.busyHours} />
       </div>
 
       <section aria-label={t('The queue right now')} className="panel p-5 sm:p-6 xl:p-8">
@@ -72,7 +77,7 @@ export default function Home() {
             <li key={s.id} className="flex items-baseline gap-3 py-2.5 xl:py-3.5">
               <span className="flex-1 font-semibold">{t(s.title)}</span>
               {s.count > 0 && <span className="text-sm text-graphite">{t('{n} waiting', { n: s.count })}</span>}
-              <span className="text-sm min-w-24 text-end">{!known ? '' : state.pausedServices?.includes(s.id) ? t('Paused') : s.count ? t('about {time}', { time: formatMinutes(s.waitSeconds, t) }) : t('No wait')}</span>
+              <span className="text-sm min-w-24 text-end">{!known ? '' : state.pausedServices?.includes(s.id) ? t('Paused') : s.reason ? t(REASON_LABEL[s.reason]) : s.count ? t('about {time}', { time: formatMinutes(s.waitSeconds, t) }) : t('No wait')}</span>
             </li>
           ))}
         </ul>

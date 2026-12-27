@@ -165,7 +165,7 @@ function PublicFooter({ cfg, docked, portal, t }) {
       <div className="border-t border-rule">
         <div className="gutter py-4 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-graphite">
           <span dir="ltr">QueueLess {RELEASE_BADGE}</span>
-          <span dir="ltr">Developed by Mohammad Sufiyan Aasim</span>
+          <span dir="ltr">Developed by Muhammad Sufiyan Aasim</span>
         </div>
       </div>
     </footer>

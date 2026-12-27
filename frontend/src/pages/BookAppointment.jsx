@@ -5,6 +5,7 @@ import { apiBookAppointment } from '../services/api.js';
 import { useAppConfig, useAppConfigReady } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { getServiceLabel } from '../utils/industry.js';
+import { minutesToClose } from '../utils/availability.js';
 import { apiError, localDate, parseLocalDate } from '../utils/tokens.js';
 import ServicePicker from '../components/ServicePicker.jsx';
 import { Field, Loading, Notice, Page, PageHeader, SplitPage } from '../components/ui.jsx';
@@ -46,7 +47,8 @@ export default function BookAppointment() {
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
   const service = services.some(s => s.id === form.service) ? form.service : services[0]?.id;
-  const slots = slotsFor(form.date);
+  const hours = services.find(s => s.id === service)?.workingHours;
+  const slots = slotsFor(form.date).filter(slot => minutesToClose(hours, slot) !== 0);
   const timeSlot = slots.includes(form.timeSlot) ? form.timeSlot : slots[0] || '';
 
   const submit = async (e) => {

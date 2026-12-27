@@ -23,6 +23,8 @@ const toForm = (cfg, summary) => ({
   displayMessage: cfg.displayMessage || '',
   slaMinutes: cfg.slaMinutes ? String(cfg.slaMinutes) : '',
   autoResetTime: cfg.autoResetTime || '',
+  priorityRatio: cfg.priorityRatio ? String(cfg.priorityRatio) : '',
+  lastTokens: Boolean(cfg.lastTokens),
 });
 
 export default function AdminSetup() {
@@ -56,6 +58,8 @@ export default function AdminSetup() {
       displayMessage: form.displayMessage.trim() || null,
       slaMinutes: form.slaMinutes ? Number(form.slaMinutes) : null,
       autoResetTime: form.autoResetTime || null,
+      priorityRatio: form.priorityRatio ? Number(form.priorityRatio) : null,
+      lastTokens: form.lastTokens,
     };
     try {
       const saved = await apiUpdateConfig({
@@ -90,6 +94,7 @@ export default function AdminSetup() {
     <Page>
       <PageHeader title="Settings" sub="How your organisation appears to customers, and how the queue behaves." />
       <form onSubmit={save} className="grid xl:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4">
         <section className="panel panel-pad">
           <h2 className="section-title mb-4">Organisation</h2>
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
@@ -103,7 +108,26 @@ export default function AdminSetup() {
           </div>
         </section>
 
-        <section className="panel panel-pad xl:col-start-2 xl:row-start-1 xl:row-span-2">
+        <section className="panel panel-pad">
+          <h2 className="section-title mb-4">Display board and daily routine</h2>
+          <div className="space-y-5">
+            <Field label="Welcome message" hint="Optional. Shown on the display board when no other notice is up.">
+              <textarea value={form.displayMessage} onChange={set('displayMessage')} rows={2} maxLength={300} placeholder="Welcome to Shifa Hospital. Please take a seat." className="field" />
+            </Field>
+            <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
+              <Field label="Longest wait you accept, in minutes" hint="The dashboard warns you when someone waits longer.">
+                <input type="number" min="1" max="999" value={form.slaMinutes} onChange={set('slaMinutes')} placeholder="20" className="field" />
+              </Field>
+              <Field label="Reset the queue every day at" hint="Pakistan time. Clears all tokens and starts from 1. Leave empty to reset by hand.">
+                <input type="time" value={form.autoResetTime} onChange={set('autoResetTime')} className="field" />
+              </Field>
+            </div>
+          </div>
+        </section>
+        </div>
+
+        <div className="space-y-4">
+        <section className="panel panel-pad">
           <h2 className="section-title">Type of organisation</h2>
           <p className="mt-1 mb-4 text-sm text-graphite">
             {hasCustom ? <>You have your own queues, so customers see those. Edit them under <Link to="/admin/queues" className="link">Queues</Link>.</> : <>Sets the counters customers see. You can replace them under <Link to="/admin/queues" className="link">Queues</Link>.</>}
@@ -119,21 +143,24 @@ export default function AdminSetup() {
         </section>
 
         <section className="panel panel-pad">
-          <h2 className="section-title mb-4">Display board and queue</h2>
+          <h2 className="section-title mb-4">Rules for the line</h2>
           <div className="space-y-5">
-            <Field label="Welcome message" hint="Optional. Shown on the display board when no other notice is up.">
-              <textarea value={form.displayMessage} onChange={set('displayMessage')} rows={2} maxLength={300} placeholder="Welcome to Shifa Hospital. Please take a seat." className="field" />
+            <Field label="Priority customers" hint="Taking turns keeps regular customers from waiting without end on a busy day.">
+              <select value={form.priorityRatio} onChange={set('priorityRatio')} className="field">
+                <option value="">Always go first</option>
+                {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n === 1 ? 'Take turns, one priority then one regular' : `Take turns, ${n} priority then one regular`}</option>)}
+              </select>
             </Field>
-            <div className="grid sm:grid-cols-2 gap-x-4 gap-y-5">
-              <Field label="Longest wait you accept, in minutes" hint="The dashboard warns you when someone waits longer.">
-                <input type="number" min="1" max="999" value={form.slaMinutes} onChange={set('slaMinutes')} placeholder="20" className="field" />
-              </Field>
-              <Field label="Reset the queue every day at" hint="Pakistan time. Clears all tokens and starts from 1. Leave empty to reset by hand.">
-                <input type="time" value={form.autoResetTime} onChange={set('autoResetTime')} className="field" />
-              </Field>
-            </div>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" checked={form.lastTokens} onChange={e => set('lastTokens')({ target: { value: e.target.checked } })} className="w-[18px] h-[18px] mt-0.5 shrink-0" />
+              <span>
+                <span className="block text-sm font-semibold">Stop giving tokens when the line fills the day</span>
+                <span className="block field-hint">For queues with a closing time. Nobody waits for a counter that will close before their turn.</span>
+              </span>
+            </label>
           </div>
         </section>
+        </div>
 
         <section className="panel panel-pad xl:col-span-2">
           <h2 className="section-title">Daily summary by email</h2>

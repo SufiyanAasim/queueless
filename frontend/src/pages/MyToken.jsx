@@ -7,10 +7,10 @@ import { usePushNotification } from '../hooks/usePushNotification.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { apiDelayToken, apiRequeueToken } from '../services/api.js';
+import { apiDelayToken, apiRequeueToken, apiReturnToken } from '../services/api.js';
 import { playChime } from '../utils/sound.js';
 import { getServiceLabel } from '../utils/industry.js';
-import { apiError, formatMinutes, isPriorityTier, tokenCode, waitingFor } from '../utils/tokens.js';
+import { apiError, calledFor, deskName, desksFor, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitingFor } from '../utils/tokens.js';
 import { Icon, Loading, Notice, TierChip, TokenStatus } from '../components/ui.jsx';
 
 function saveToHistory(token, serviceLabel, code) {
@@ -96,13 +96,14 @@ function TokenView({ id }) {
   const [alertsHidden, setAlertsHidden] = useState(() => { try { return localStorage.getItem('queueless.notifDismissed') === '1'; } catch { return false; } });
   const prevStatus = useRef(null);
   const prevPosition = useRef(null);
+  const prevRecall = useRef(undefined);
 
   const list = Object.values(tokens || {});
   const serviceLabel = token ? t(getServiceLabel(token.service, cfg.industry)) : '';
   const code = tokenCode(token, cfg.industry);
 
   // Live line when available, otherwise the count the server sent with the token.
-  const line = token && !queueError && !queueLoading ? waitingFor(list, token.service) : [];
+  const line = token && !queueError && !queueLoading ? waitingFor(list, token.service, cfg, state) : [];
   const index = line.findIndex(o => o.number === token.number);
   const ahead = index >= 0 ? line.slice(0, index) : null;
   // Who would go first if this customer is running late.
@@ -110,6 +111,9 @@ function TokenView({ id }) {
   const aheadCount = ahead ? ahead.length : token?.peopleAhead ?? null;
   const position = token?.status === 'waiting' && aheadCount !== null ? aheadCount + 1 : null;
   const perPerson = services.find(s => s.id === token?.service)?.avgServiceSeconds || cfg.serviceSeconds?.[token?.service] || cfg.avgServiceSeconds || 180;
+  const waitSeconds = token ? (aheadCount * perPerson) / desksFor(list, token.service) : 0;
+  // Where to walk to: the counter, and the desk when it has several.
+  const place = token ? [serviceLabel, token.desk && deskName(token.desk, t)].filter(Boolean).join(t(', ')) : '';
 
   useEffect(() => {
     QRCode.toDataURL(window.location.href, { width: 240, margin: 1 }).then(setQr).catch(() => {});
@@ -126,9 +130,19 @@ function TokenView({ id }) {
     if (prev && prev !== 'called' && token.status === 'called') {
       confetti({ particleCount: 90, spread: 75, origin: { y: 0.5 }, colors: ['#B2401C', '#23614A', '#C48C14'], disableForReducedMotion: true });
       playChime();
-      notify(t('{code}: it is your turn', { code }), t('Please go to {service} now', { service: serviceLabel }));
+      notify(t('{code}: it is your turn', { code }), t('Please go to {service} now', { service: place }));
     }
   }, [token?.status]);
+
+  // Staff called the same number again.
+  useEffect(() => {
+    if (!token) return;
+    const prev = prevRecall.current;
+    prevRecall.current = token.recalledAt;
+    if (prev === undefined || !token.recalledAt || prev === token.recalledAt) return;
+    playChime();
+    notify(t('{code}: you are being called again', { code }), t('Please go to {service} now', { service: place }));
+  }, [token?.id, token?.recalledAt]);
 
   // A heads-up shortly before the turn itself.
   useEffect(() => {
@@ -174,6 +188,14 @@ function TokenView({ id }) {
     }
   };
 
+  const comeBack = async () => {
+    setRequeueing(true);
+    setRequeueError(null);
+    try { update((await apiReturnToken(id)).token); }
+    catch (e) { setRequeueError(t(apiError(e, 'Your place could not be changed. Please try again.'))); }
+    finally { setRequeueing(false); }
+  };
+
   const moveBack = async () => {
     setMoving(true);
     try {
@@ -194,7 +216,7 @@ function TokenView({ id }) {
         <section className="panel p-5 lg:p-10 text-center">
           <div className="flex justify-between items-center gap-2">
             <span className="font-semibold text-start">{serviceLabel}</span>
-            <span className="flex gap-1.5"><TierChip token={token} /><TokenStatus status={status} /></span>
+            <span className="flex gap-1.5"><TierChip token={token} /><TokenStatus status={token.missed ? 'missed' : status} /></span>
           </div>
           <h1 aria-label={t('Your token is {code}', { code })} className={`mt-5 lg:mt-10 text-[88px] sm:text-[100px] lg:text-[190px] leading-none font-semibold tracking-[-0.05em] ${status === 'called' ? 'text-accent animate-called' : status === 'waiting' ? '' : 'text-ash'}`}>{code}</h1>
           <p className="mt-2 text-sm text-graphite">{t('Your token')}{token.groupSize > 1 && `${t(', ')}${t('group of {n}', { n: token.groupSize })}`}</p>
@@ -207,11 +229,11 @@ function TokenView({ id }) {
               </div>
               <div>
                 <div className="label">{t('Estimated wait')}</div>
-                <div className="stat-value">{position === null ? '…' : position === 1 ? t('Next up') : formatMinutes(aheadCount * perPerson, t)}</div>
+                <div className="stat-value">{position === null ? '…' : position === 1 ? t('Next up') : formatMinutes(waitSeconds, t)}</div>
               </div>
             </div>
           )}
-          {status === 'called' && <p role="status" className="mt-4 pt-4 border-t border-rule text-xl font-semibold text-accent">{t('Please go to {service} now', { service: serviceLabel })}</p>}
+          {status === 'called' && <p role="status" className="mt-4 pt-4 border-t border-rule text-xl font-semibold text-accent">{t('Please go to {service} now', { service: place })}{token.recalledAt && <span className="block mt-1 text-sm text-graphite font-medium">{t('This is another call for your number.')}</span>}</p>}
           {status === 'served' && (
             <div className="mt-4 pt-4 border-t border-rule">
               <p className="text-lg font-semibold">{t('Your visit is complete')}</p>
@@ -220,10 +242,10 @@ function TokenView({ id }) {
           )}
           {status === 'expired' && (
             <div className="mt-4 pt-4 border-t border-rule">
-              <p className="text-lg font-semibold">{t('This token has expired')}</p>
-              <p className="mt-1 text-sm text-graphite">{t('You can go back in the queue if it was called recently.')}</p>
+              <p className="text-lg font-semibold">{t(token.missed ? 'You missed your call' : 'This token has expired')}</p>
+              <p className="mt-1 text-sm text-graphite">{t(token.canReturn ? 'If you are here now, go back in line with the same number. Up to three people go before you.' : 'You can go back in the queue if it was called recently.')}</p>
               <div className="mt-4 flex justify-center gap-2">
-                <button onClick={requeue} disabled={requeueing} className="btn-primary">{t(requeueing ? 'Asking…' : 'Rejoin the queue')}</button>
+                <button onClick={token.canReturn ? comeBack : requeue} disabled={requeueing} className="btn-primary">{t(requeueing ? 'Asking…' : token.canReturn ? 'I am here now' : 'Rejoin the queue')}</button>
                 <Link to="/take" className="btn-secondary">{t('New token')}</Link>
               </div>
               {requeueError && <Notice tone="error" className="mt-3">{requeueError}</Notice>}
@@ -233,7 +255,7 @@ function TokenView({ id }) {
 
         <div className="space-y-3 min-w-0">
         {status === 'waiting' && ahead && (
-          <LineStrip ahead={ahead} code={code} cfg={cfg} serving={list.find(t => t.status === 'called' && t.service === token.service)} />
+          <LineStrip ahead={ahead} code={code} cfg={cfg} serving={latestCalled(calledFor(list, token.service))} />
         )}
         {status === 'waiting' && state?.status === 'paused' && <Notice>{t('The queue is paused. Your place is saved.')}</Notice>}
 

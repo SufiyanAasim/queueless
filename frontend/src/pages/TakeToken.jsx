@@ -5,6 +5,7 @@ import { apiTakeToken } from '../services/api.js';
 import { useAppConfig, useAppConfigReady } from '../hooks/useAppConfig.js';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useQueues } from '../hooks/useQueues.js';
+import { useNow } from '../components/LiveTimer.jsx';
 import { serviceWaits } from '../utils/tokens.js';
 import ServicePicker from '../components/ServicePicker.jsx';
 import { Field, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
@@ -16,6 +17,8 @@ export default function TakeToken() {
   const { services } = useQueues();
   const { state, tokens, loading, error: liveError } = useQueueState();
   const navigate = useNavigate();
+  // Counters open and close while this page sits on a shared screen.
+  useNow(30_000);
 
   const [picked, setPicked] = useState(null);
   const [name, setName] = useState('');
@@ -30,7 +33,8 @@ export default function TakeToken() {
   // Worked out on every render, so a choice that is paused or removed while the
   // page is open can never be submitted.
   const paused = state?.pausedServices || [];
-  const open = services.filter(s => !paused.includes(s.id));
+  const offered = serviceWaits(services, Object.values(tokens || {}), cfg, priority);
+  const open = offered.filter(s => !paused.includes(s.id) && !s.reason);
   const selected = open.find(s => s.id === picked) || open[0] || null;
 
   const medical = cfg.industry === 'medical';
@@ -57,7 +61,7 @@ export default function TakeToken() {
       {queuePaused && <Notice className="mb-4">{t('The queue is paused. You can take a token as soon as it opens again.')}</Notice>}
 
       <form onSubmit={submit} className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] gap-5 items-start">
-        <ServicePicker services={serviceWaits(services, Object.values(tokens || {}), cfg)} value={selected?.id} onChange={setPicked} paused={paused} showWaits={Boolean(!loading && !liveError && state)} />
+        <ServicePicker services={offered} value={selected?.id} onChange={setPicked} paused={paused} showWaits={Boolean(!loading && !liveError && state)} />
 
         <div className="panel panel-pad space-y-5">
           <Field label={t(medical ? 'Patient name' : 'Your name')} hint={t('Optional. Staff see it next to your number.')}>

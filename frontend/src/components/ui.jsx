@@ -143,6 +143,7 @@ export function Field({ label, hint, className = '', children }) {
 }
 
 const STATUS = {
+  missed: ['Missed', 'warn'],
   waiting: ['Waiting', 'warn'],
   called: ['Called', 'accent'],
   served: ['Served', 'success'],
