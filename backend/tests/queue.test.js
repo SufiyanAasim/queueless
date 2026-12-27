@@ -1,6 +1,6 @@
 /**
  * Backend smoke tests.
- * Owner: Sufiyan (Deployment, CI/CD & Testing module).
+ * Owner: Muhammad Sufiyan Aasim (Deployment, CI/CD & Testing module).
  *
  * Strategy: mock the Firebase config layer entirely. We are not testing
  * Firebase here - we are testing that our HTTP layer wires up correctly and

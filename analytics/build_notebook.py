@@ -43,8 +43,8 @@ def build():
     cells.append(md(
 """# QueueLess — Smart Queue Analytics & Prediction
 
-**Author:** M Sufiyan Aasim · [@msufiyanpk](https://github.com/msufiyanpk)
-**Project:** [github.com/msufiyanpk/queueless](https://github.com/msufiyanpk/queueless)
+**Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)
+**Project:** [github.com/SufiyanAasim/queueless](https://github.com/SufiyanAasim/queueless)
 
 ---
 
