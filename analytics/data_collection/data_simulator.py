@@ -1,7 +1,7 @@
 """
 Synthetic queue-event generator.
 
-Owner: Sufiyan (Data Collection & Storage - DM Module 1).
+Owner: Muhammad Sufiyan Aasim (Data Collection & Storage - DM Module 1).
 
 Why this exists
 ---------------

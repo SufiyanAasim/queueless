@@ -1,7 +1,7 @@
 """
 CSV writer utility.
 
-Owner: Sufiyan (Data Collection & Storage - DM Module 1).
+Owner: Muhammad Sufiyan Aasim (Data Collection & Storage - DM Module 1).
 
 The backend is the primary writer of the events CSV in production. This
 helper exists for two cases:

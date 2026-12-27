@@ -1,7 +1,7 @@
 name: Frontend CI
 
 # ----------------------------------------------------------------------------
-# Owner: Sufiyan (CI/CD & Testing module).
+# Owner: Muhammad Sufiyan Aasim (CI/CD & Testing module).
 #
 # Why this is a CI-only workflow (no deploy job)
 # ----------------------------------------------
