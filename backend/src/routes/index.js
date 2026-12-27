@@ -29,7 +29,7 @@ router.get('/config', asyncHandler(async (req, res) => {
   // Custom queues (admin-defined) take precedence over the static industry
   // profile on the frontend; empty array means "fall back to industry defaults".
   const serviceSeconds = Object.fromEntries(Object.entries(stats.serviceTimes || {}).map(([k, v]) => [k, v.seconds]));
-  res.json({ ...cfg, queues: activeQueues, avgServiceSeconds, serviceSeconds });
+  res.json({ ...cfg, queues: activeQueues, avgServiceSeconds, serviceSeconds, busyHours: analyticsService.busyHours(stats) });
 }));
 
 // Public: live announcement (used by display board + customer pages)

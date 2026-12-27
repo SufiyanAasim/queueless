@@ -4,6 +4,7 @@ const config = require('../config/env');
 const { refs } = require('../config/firebase');
 const { isSafeKey, parseUsername, parsePassword } = require('../utils/account');
 const { forgetSession, nowInSeconds } = require('./session.service');
+const { moveDesk, parseDesk } = require('./queue.service');
 
 const BCRYPT_ROUNDS = 10;
 // Staff screens report in every 45 seconds. Two missed reports means offline.
@@ -70,7 +71,7 @@ async function loginByPin(rawPin) {
   const token = signStaff(account, '12h');
   return {
     token,
-    user: { username: account.username, role: 'staff', service: account.service, displayName: account.displayName },
+    user: { username: account.username, role: 'staff', service: account.service, desk: account.desk || null, displayName: account.displayName },
   };
 }
 
@@ -98,7 +99,7 @@ async function loginStaff(rawUsername, rawPassword) {
   return {
     token,
     expiresIn: config.jwt.expiresIn,
-    user: { username, role: 'staff', service: account.service, displayName: account.displayName },
+    user: { username, role: 'staff', service: account.service, desk: account.desk || null, displayName: account.displayName },
   };
 }
 
@@ -143,21 +144,32 @@ async function assignStaffToQueue(username, service) {
   return { username, service: svc };
 }
 
+/** The desk this person sits at. Several desks can share one counter's line. */
+async function setStaffDesk(username, value) {
+  const desk = parseDesk(value);
+  if (!(await refs.staffMember(username).once('value')).exists()) {
+    throw Object.assign(new Error('Staff account not found.'), { statusCode: 404 });
+  }
+  await refs.staffMember(username).update({ desk });
+  await moveDesk(username, desk);
+  return { username, desk };
+}
+
 /**
- * The counter this person works at right now. Sign-in tokens carry the service
+ * The counter and desk this person works at right now. Sign-in tokens carry the service
  * from the moment of login, so a reassignment would otherwise be ignored until
  * the next sign-in. Returns null when the account has been removed.
  */
-async function getCurrentService(username) {
+async function getCurrentPost(username) {
   const account = (await refs.staffMember(username).once('value')).val();
-  return account ? account.service || null : null;
+  return account?.service ? { service: account.service, desk: account.desk || null } : null;
 }
 
 async function getStaffProfile(username) {
   const snap = await refs.staffMember(username).once('value');
   const a = snap.val();
   if (!a) throw Object.assign(new Error('Account not found.'), { statusCode: 404 });
-  return { username: a.username, displayName: a.displayName || a.username, service: a.service, role: 'staff', createdAt: a.createdAt };
+  return { username: a.username, displayName: a.displayName || a.username, service: a.service, desk: a.desk || null, role: 'staff', createdAt: a.createdAt };
 }
 
 async function updateStaffProfile(username, { displayName }) {
@@ -182,4 +194,4 @@ async function changeStaffPassword(username, currentPassword, newPassword) {
   return signStaff(account);
 }
 
-module.exports = { setPresence, createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, getCurrentService };
+module.exports = { setPresence, createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, setStaffDesk, getCurrentPost };

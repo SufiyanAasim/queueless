@@ -38,6 +38,10 @@ router.delete('/staff/:username',       asyncHandler(controller.removeStaff));
 router.put('/staff/:username/service',  asyncHandler(controller.assignStaffQueue));
 
 router.post('/queue/skip/:tokenId',          asyncHandler(controller.skipToken));
+router.post('/queue/finish/:tokenId',        asyncHandler(controller.finishToken));
+router.post('/queue/recall/:tokenId',        asyncHandler(controller.recallToken));
+router.post('/queue/return/:tokenId',        asyncHandler(controller.returnToken));
+router.put('/staff/:username/desk',          asyncHandler(controller.setStaffDesk));
 router.post('/queue/refer/:tokenId',         asyncHandler(controller.referToken));
 router.put('/queue/tokens/:tokenId/note',    asyncHandler(controller.setTokenNote));
 router.post('/change-password',              asyncHandler(controller.changePassword));

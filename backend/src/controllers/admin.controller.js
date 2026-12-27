@@ -17,13 +17,31 @@ const config = require('../config/env');
 const BCRYPT_ROUNDS = 10;
 
 async function callNext(req, res) {
-  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || req.user.sub);
+  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || req.user.sub, {
+    desk: req.body.desk === undefined ? undefined : queueService.parseDesk(req.body.desk),
+  });
   res.json(result);
 }
 
 async function callNextPriority(req, res) {
   const result = await queueService.callNextPriorityToken(req.body.staffUsername || req.user.sub);
   res.json(result);
+}
+
+async function finishToken(req, res) {
+  res.json(await queueService.finishToken(req.params.tokenId, req.user.sub));
+}
+
+async function recallToken(req, res) {
+  res.json(await queueService.recallToken(req.params.tokenId));
+}
+
+async function returnToken(req, res) {
+  res.json(await queueService.returnToken(req.params.tokenId, { byStaff: true }));
+}
+
+async function setStaffDesk(req, res) {
+  res.json(await staffService.setStaffDesk(req.params.username, req.body?.desk));
 }
 
 async function pause(req, res) {
@@ -141,7 +159,7 @@ const VALID_INDUSTRIES = ['general', 'bank', 'medical', 'restaurant'];
 const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function updateAppConfig(req, res) {
-  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime } = req.body;
+  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens } = req.body;
   if (industry && !VALID_INDUSTRIES.includes(industry)) {
     throw Object.assign(new Error(`Invalid industry. Must be one of: ${VALID_INDUSTRIES.join(', ')}.`), { statusCode: 400 });
   }
@@ -161,12 +179,18 @@ async function updateAppConfig(req, res) {
     throw Object.assign(new Error('The summary time must be in HH:MM format.'), { statusCode: 400 });
   }
 
+  if (priorityRatio !== undefined && priorityRatio !== null && !(Number.isInteger(priorityRatio) && priorityRatio >= 1 && priorityRatio <= 10)) {
+    throw Object.assign(new Error('Priority turns must be a whole number from 1 to 10.'), { statusCode: 400 });
+  }
+
   const before = summaryTime ? (await refs.appConfig().once('value')).val()?.summaryTime : null;
   const updates = {
     summaryEmails: summaryEmails !== undefined ? readEmails(summaryEmails) : undefined,
     summaryTime: summaryTime !== undefined ? (summaryTime ?? null) : undefined,
     // A time already past today starts tomorrow, not the minute it is saved.
     summarySentOn: summaryTime && summaryTime !== before && summaryTime <= localTime() ? localDate() : undefined,
+    priorityRatio,
+    lastTokens: lastTokens !== undefined ? Boolean(lastTokens) : undefined,
     industry: industry ?? undefined,
     orgName: orgName ?? undefined,
     location: location !== undefined ? (location ?? null) : undefined,
@@ -451,6 +475,7 @@ async function setAdminRole(req, res) {
 }
 
 module.exports = {
+  finishToken, recallToken, returnToken, setStaffDesk,
   callNext, callNextPriority, pause, resume, activeQueue, reset,
   getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getAuditLog,
   startAutoMode, stopAutoMode, getAutoModeStatus,

@@ -28,7 +28,9 @@ async function getOptimalIntervalSeconds() {
 async function tick() {
   for (const service of activeServices) {
     try {
-      await queueService.callNextToken(service, null, { auto: true });
+      const { called } = await queueService.getActiveQueue();
+      const desks = [...new Set(called.filter(t => t.service === service).map(t => t.desk ?? null))];
+      for (const desk of desks.length ? desks : [null]) await queueService.callNextToken(service, null, { auto: true, desk });
     } catch {
       // Queue paused or empty — not an error, just skip this tick.
     }

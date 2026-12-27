@@ -21,5 +21,6 @@ router.post('/', validate(takeTokenSchema), asyncHandler(controller.takeToken));
 router.get('/:id', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.getTokenStatus));
 router.post('/:id/requeue', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.requeueToken));
 router.post('/:id/late', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.delayToken));
+router.post('/:id/back', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.returnToken));
 
 module.exports = router;
