@@ -10,6 +10,10 @@ default queues), display-board welcome message, SLA wait target, and the
 daily auto-reset time (clock picker). Saving updates the status bar
 immediately.
 
+**Rules for the line**: priority customers always go first, or take turns, with
+one regular customer after every one to five priority ones. You can also stop
+giving out tokens once the people waiting fill the time until closing.
+
 **Daily summary by email**: up to five addresses and a time. The email has
 the day's totals and no customer names. It needs the SMTP settings on the
 server.
@@ -27,6 +31,9 @@ nobody is at the screen, and the choice is kept on that device.
 - **Call Next** per counter, **Call Next Priority** across counters,
   **⊘ No-show / Skip**, and **Refer to another counter →** (transfers the
   live token — it keeps its number and gets priority at the destination).
+- A counter with several desks shows **See desks**. Each desk has its own
+  buttons: finish and call the next person, finish, call again, refer, no show.
+- Find a missed token with the search box and **Bring back** makes it next.
 - Global pause/resume/reset, per-service pause, live announcements,
   token lookup with inline notes, SLA overdue alerts (click through to
   Analytics), ML **Auto Mode**.
@@ -39,6 +46,10 @@ tokens are active). Per queue: token prefix, capacity, average service
 time, working hours (clock pickers), staff assignment, live analytics,
 and a shareable snapshot (link + QR).
 
+Capacity and working hours are enforced: customers cannot take a token at a
+full or closed counter. Priority customers are let in when it is full, and
+confirmed bookings always are. Hours use Pakistan time.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /
@@ -49,7 +60,7 @@ insights (trained ML with heuristic fallback), and the enriched CSV export
 
 ## Team & accounts
 
-- **Staff** (`/admin/staff`): create staff with service + optional kiosk
+- **Staff** (`/admin/staff`): create staff with service, desk + optional kiosk
   PIN; presence dots show who's online.
 - **Admins** (`/admin/manage`): create Admin or Manager accounts;
   superadmins can change roles inline. Managers run operations but cannot

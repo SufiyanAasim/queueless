@@ -4,6 +4,46 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v1.8.0 — Kepler
+
+Codename **Kepler** · _Orbit_. Several desks share one line, people who missed their call can come back, priority customers can take turns, and closed or full counters stop giving out tokens.
+
+### 🖥️ Several desks, one line
+
+- Staff set their desk or room. Each desk calls from the shared line and finishes only its own customer.
+- Two desks that press at the same moment never get the same person.
+- The wall display, the spoken call and the ticket say which desk to go to, and waits are split between the desks.
+
+### 📣 Call again and missed calls
+
+- **Call again** repeats a number on the wall, by voice and on the customer's phone.
+- After a no-show, customers can return with the same number within 30 minutes, once per ticket. Staff can bring them back as the next person.
+- A visit can be finished without calling anyone.
+
+### ⚖️ Fair turns
+
+- Priority customers can always go first, as before, or take turns with regular ones.
+
+### 🚪 Closed and full counters
+
+- Opening hours and capacity are enforced, and tokens can stop once the line fills the time until closing.
+- Booking offers only times inside the opening hours.
+
+### 📊 Usual busy hours
+
+- The start page shows a normal day hour by hour, with the quietest time.
+
+### 🧹 Said once
+
+- Pages no longer repeat the version number, the developer's name, the queue status, or the counter, desk and staff names.
+- The author's full name is the same everywhere.
+
+### 🧪 Tests
+
+- The backend has 147 tests, with a new suite for all of the above.
+
+---
+
 ## QueueLess v1.7.0 — Helios
 
 Codename **Helios** · _Voice_. The wall display calls numbers aloud, customer pages speak Urdu, late customers keep their number, and the day ends with a summary.

@@ -1,8 +1,7 @@
 export const RELEASE = Object.freeze({
-  version: '1.7.0',
-  codename: 'Helios',
-  milestone: 'Voice',
+  version: '1.8.0',
+  codename: 'Kepler',
+  milestone: 'Orbit',
 });
 
-export const RELEASE_BADGE = `v${RELEASE.version} “${RELEASE.codename}”`;
-export const RELEASE_TITLE = `QueueLess v${RELEASE.version} "${RELEASE.codename}" — ${RELEASE.milestone}`;
+export const RELEASE_BADGE = `Version ${RELEASE.version} “${RELEASE.codename}”`;

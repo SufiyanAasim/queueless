@@ -7,9 +7,9 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.7.0-blue)
-[![Container](https://img.shields.io/badge/GHCR-v1.7.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
-![Release](https://img.shields.io/badge/release-Helios%20%E2%80%94%20Voice-8A2BE2)
+![Version](https://img.shields.io/badge/version-1.8.0-blue)
+[![Container](https://img.shields.io/badge/GHCR-v1.8.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2020%20%2B%20Express-339933)
@@ -27,8 +27,8 @@ their number is called. No app download, no accounts for customers.
 
 ---
 
-**Author:** Mohammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
-**Latest release:** v1.7.0 — Helios _(Voice)_
+**Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
+**Latest release:** v1.8.0 — Kepler _(Orbit)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -48,12 +48,13 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 | | |
 |:---:|:---:|
 | ![Start page](docs/images/screenshots/home.png)<br>**Start page** | ![Live ticket, with running late](docs/images/screenshots/ticket.png)<br>**Live ticket, with running late** |
+| ![Staff counter with several desks](docs/images/screenshots/staff.png)<br>**Staff counter with several desks** | ![Choosing a service](docs/images/screenshots/take.png)<br>**Choosing a service** |
 | ![Queue control](docs/images/screenshots/queue-control.png)<br>**Queue control** | ![Analytics](docs/images/screenshots/analytics.png)<br>**Analytics** |
-| ![Display board with voice calls](docs/images/screenshots/display.png)<br>**Display board with voice calls** | ![Customer pages in Urdu](docs/images/screenshots/urdu.png)<br>**Customer pages in Urdu** |
+| ![Display board with desks and voice calls](docs/images/screenshots/display.png)<br>**Display board with desks and voice calls** | ![Customer pages in Urdu](docs/images/screenshots/urdu.png)<br>**Customer pages in Urdu** |
 
 </div>
 
-_Taken from v1.7.0 with demo data._
+_Taken from v1.8.0 with demo data._
 
 ---
 
@@ -67,6 +68,9 @@ _Taken from v1.7.0 with demo data._
 - **Proactive push notifications** — alerted at position 2 ("almost up") and position 1 ("you're next") even in background tabs
 - **Token re-queue** — expired tokens can be re-issued within 2 hours without losing your place history
 - **Running late** — let the next three people go first and keep your number, up to twice per ticket
+- **Back after a missed call** — tap "I am here now" and return with the same number within 30 minutes
+- **Usual busy hours** — a normal day hour by hour on the start page, with the quietest time
+- **Honest counters** — closed or full counters say so, instead of handing out a token nobody will serve
 - **Urdu interface** — every customer page and the display board, mirrored from right to left
 - **Appointment booking** — pre-book a visit by date, time, and service at `/book`
 - **Confetti + sound alert** — browser celebration when your token is called
@@ -83,6 +87,9 @@ _Taken from v1.7.0 with demo data._
 - **Token lookup** — search any token by number, ID, or note; add inline notes from results
 - **Call next / skip / no-show** — advance the queue or mark a token expired
 - **Priority queue** — priority tokens served first across all service counters; regular queues auto-blocked until cleared
+- **Fair turns** — priority customers always first, or one regular customer after every one to five priority ones
+- **Opening hours and capacity** — enforced per queue, and tokens can stop once the line fills the time until closing
+- **Every desk at a glance** — finish, call again, refer or mark a no-show for each desk at a counter
 - **Pause / resume / reset** — full queue control including scheduled daily auto-reset
 - **ML Auto Mode** — automatically calls next tokens on a dynamically calculated interval from historical traffic
 - **Analytics dashboard** — peak-hour heatmap, hourly bar chart, service distribution, staff performance table, CSV export
@@ -98,6 +105,9 @@ _Taken from v1.7.0 with demo data._
 ### Staff portal (`/staff`)
 - **Separate login** — staff authenticate with username + password or PIN via kiosk mode
 - **Service-scoped dashboard** — call next for assigned service, skip / no-show current token
+- **Several desks, one line** — set your desk or room; every desk calls from the same line without clashing
+- **Call again** — repeat a number on the wall, by voice and on the customer's phone
+- **Missed calls** — bring someone back as the next person, with the same number
 - **Token notes** — attach a short note to any called token (only staff and admins see it)
 - **Announcement banner** — live admin broadcasts shown at top of staff view
 - **Priority awareness** — alert when priority customers are waiting at other counters
@@ -106,7 +116,8 @@ _Taken from v1.7.0 with demo data._
 
 ### Display board (`/display`)
 - Fullscreen TV-optimised view — now-serving token per service, priority section, welcome banner, announcement banner, flash animation on token change, live clock
-- **Voice calls** — each number read aloud in English, Urdu or both, with the voices on the device
+- **Desk numbers** — which desk or room to walk to, with the other desks on the same line underneath
+- **Voice calls** — each number and desk read aloud in English, Urdu or both, with the voices on the device
 
 ### Intelligent workspace (v1.3.x)
 
@@ -161,7 +172,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (120 tests) |
+| Jest + Supertest | — | Unit and integration tests (147 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -540,6 +551,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
+| [v1.8.0](docs/releases/v1.8.0.md) | **Kepler** | Orbit | Several desks on one line, a way back after a missed call, fair turns for priority customers, enforced opening hours and capacity |
 | [v1.7.0](docs/releases/v1.7.0.md) | **Helios** | Voice | Spoken calls on the wall display, Urdu customer pages, running late without losing your number, daily summary email |
 | [v1.6.5](docs/releases/v1.6.5.md) | **Sirius** | Clarity | Private ticket data, steady forecasts on the last 28 days, zero known vulnerabilities, one full-width frame for every page |
 | [v1.6.0](docs/releases/v1.6.0.md) | **Cosmos** | LAN Connectivity & UI Polish | LAN support, interactive UI pass, session expiry, dark-mode fixes, professional repo structure |
@@ -558,8 +570,8 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **120 tests** (Jest + Supertest) covering the
-queue engine, referral, custom queues, RBAC, messaging, notifications,
+The backend ships **147 tests** (Jest + Supertest) covering the
+queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
 
@@ -586,13 +598,13 @@ Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 
 | | Name | Role |
 |---|------|------|
-| <img src="https://github.com/SufiyanAasim.png" width="48" height="48" alt="SufiyanAasim" /> | [Mohammad Sufiyan Aasim](https://github.com/SufiyanAasim) | Software Engineer · Data Sciences & AIMLOps |
+| <img src="https://github.com/SufiyanAasim.png" width="48" height="48" alt="SufiyanAasim" /> | [Muhammad Sufiyan Aasim](https://github.com/SufiyanAasim) | Software Engineer · Data Sciences & AIMLOps |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
 
 ## 📄 License
 
-MIT License © 2026 Mohammad Sufiyan Aasim ([@SufiyanAasim](https://github.com/SufiyanAasim)) — see [LICENSE](LICENSE).
+MIT License © 2026 Muhammad Sufiyan Aasim ([@SufiyanAasim](https://github.com/SufiyanAasim)) — see [LICENSE](LICENSE).
 
 ---
 

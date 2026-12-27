@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.7.0", ... }
+curl https://<backend>/                  # → { version: "1.8.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -46,6 +46,20 @@ Browsers stay silent until someone touches the page, so click the screen once
 after it loads. Voice calls use the voices installed on that device. Without
 an Urdu voice the board plays only the chime for Urdu calls. On Windows, look
 under Settings, Time & language, Speech for the voices you can add.
+
+## Customers cannot take a token at one counter
+
+The page shows why. **Closed** means it is outside the opening hours of that
+queue, **Full** means its capacity is reached, and **No more today** means the
+people waiting already fill the time until closing. Change the hours and the
+capacity under **Queues**, and the last rule under **Settings**. Hours use
+Pakistan time.
+
+## "Choose the desk that is calling"
+
+Several desks are serving at that counter, so a single **Call next** would not
+know whose visit to finish. Open the counter in Queue control and use the
+button next to the desk.
 
 ## The daily summary does not arrive
 

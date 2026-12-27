@@ -9,13 +9,22 @@ Sessions expire automatically; you'll be returned to login with a notice.
 
 ## Your queue (`/staff`)
 
-You see the queue for your assigned service only:
+You see the queue for your assigned service only. If several people serve the
+same line, type your desk or room under **My desk**, such as `2` or `Room 4`.
+Customers are then sent to the right place, and each desk only finishes its
+own visits.
 
 - **Now serving** card with a live "serving for" timer, customer name
   (when provided), notes, and priority/referred badges.
 - **Next in Queue** indicator, then the full waiting list.
 - **Call Next** — serves the current token and calls the next one.
-- **⊘ No-show / Skip** — marks the called token expired.
+- **Call again** — repeats the number on the wall, by voice and on the
+  customer's phone.
+- **Finish this visit without calling anyone** — for a break or the end of a
+  shift.
+- **No show** — marks the called customer as missed. They appear under
+  **Missed their call** for 30 minutes, and **Bring back** makes them next with
+  the same number.
 - **Refer to another counter →** — e.g. OPD doctor sends a patient to the
   Eye Specialist. The token keeps its number, joins the destination queue
   with priority, and never auto-expires mid-transfer.
