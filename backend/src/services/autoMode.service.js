@@ -3,6 +3,7 @@ const analytics = require('./analytics.service');
 const config = require('../config/env');
 const { localHour } = require('../utils/localTime');
 const { refs } = require('../config/firebase');
+const { BUILT_IN_SERVICES } = require('../config/services');
 
 let autoInterval = null;
 let activeServices = [];
@@ -16,8 +17,9 @@ async function getOptimalIntervalSeconds() {
 
   // Time-of-day weighting: during peak hours call faster, off-peak call slower.
   const hour = localHour();
-  const peakLoad = stats.peakHours[hour] || 0;
-  const maxLoad = Math.max(...Object.values(stats.peakHours || {}), 1);
+  const load = stats.arrivalsPerHour || {};
+  const peakLoad = load[hour] || 0;
+  const maxLoad = Math.max(...Object.values(load), 1);
   const factor = 1 - 0.3 * (peakLoad / maxLoad); // 0.7–1.0 range
 
   return Math.max(20, Math.round(base * factor));
@@ -26,7 +28,7 @@ async function getOptimalIntervalSeconds() {
 async function tick() {
   for (const service of activeServices) {
     try {
-      await queueService.callNextToken(service);
+      await queueService.callNextToken(service, null, { auto: true });
     } catch {
       // Queue paused or empty — not an error, just skip this tick.
     }
@@ -44,13 +46,7 @@ async function startAutoMode(services) {
     try {
       const snap = await refs.appConfig().once('value');
       const cfg = snap.val() || {};
-      const PROFILES = {
-        general:    ['general', 'consultation', 'transaction'],
-        bank:       ['new_account', 'loan', 'forex', 'card_services', 'general'],
-        medical:    ['opd', 'lab', 'pharmacy', 'radiology', 'emergency'],
-        restaurant: ['table_small', 'table_medium', 'table_large', 'takeaway'],
-      };
-      services = PROFILES[cfg.industry] || PROFILES.general;
+      services = BUILT_IN_SERVICES[cfg.industry] || BUILT_IN_SERVICES.general;
     } catch {
       services = ['general', 'consultation', 'transaction'];
     }

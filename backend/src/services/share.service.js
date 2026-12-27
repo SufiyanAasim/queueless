@@ -46,7 +46,9 @@ async function getShare(id) {
   if (rec.expiresAt && rec.expiresAt < Date.now()) {
     throw Object.assign(new Error('This shared link has expired.'), { statusCode: 410 });
   }
-  return rec;
+  // Who made the link is nobody's business but the team's.
+  const { createdBy, ...shared } = rec;
+  return shared;
 }
 
 async function listSharesFor(username) {

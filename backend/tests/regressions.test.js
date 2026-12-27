@@ -111,7 +111,7 @@ describe('staff accounts', () => {
 
   test('a removed account can no longer call tokens', async () => {
     const ghost = jwt.sign({ sub: 'ghost', role: 'staff', service: 'loan' }, config.jwt.secret);
-    await request(app).post('/api/v1/staff/queue/call-next').set(as(ghost)).expect(403);
+    await request(app).post('/api/v1/staff/queue/call-next').set(as(ghost)).expect(401);
   });
 });
 

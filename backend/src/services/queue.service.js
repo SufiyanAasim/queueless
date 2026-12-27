@@ -1,9 +1,15 @@
 const crypto = require('crypto');
 const { refs, db } = require('../config/firebase');
 const config = require('../config/env');
+const { isBuiltIn } = require('../config/services');
 const analytics = require('./analytics.service');
 const emailService = require('./email.service');
+const { boardUpdate, updateToken } = require('./board.service');
 const { emit, EVENTS } = require('../events/bus');
+
+const { localDate } = require('../utils/localTime');
+
+const FINISHED_SHOWN = 100;
 
 const TOKEN_STATUS = Object.freeze({
   WAITING: 'waiting',
@@ -74,6 +80,10 @@ async function resumeService(service) {
 async function isServiceClosed(service) {
   const snap = await refs.queues().once('value');
   const defs = Object.values(snap.val() || {}).filter(q => q.key === service);
+  // Anyone can call the API, so a made-up counter must not start a queue.
+  if (defs.length === 0 && !isBuiltIn(service)) {
+    throw Object.assign(new Error('There is no counter with that name.'), { statusCode: 400 });
+  }
   return defs.length > 0 && !defs.some(q => !q.archived && q.enabled !== false);
 }
 
@@ -131,7 +141,7 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
     note: note ? String(note).trim().slice(0, 500) : null,
     referred: false,
   };
-  await refs.token(id).set(tokenRecord);
+  await db.ref('queue').update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
 
   analytics.logEvent({
     event_type: 'token_issued',
@@ -150,6 +160,28 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   }
 
   return tokenRecord;
+}
+
+/**
+ * A ticket as its holder sees it. Staff notes, referral reasons and staff names
+ * stay with the staff.
+ */
+function publicToken(t) {
+  return {
+    id: t.id,
+    number: t.number,
+    service: t.service,
+    issuedService: t.referralHistory?.[0]?.fromService || t.service,
+    status: t.status,
+    priority: t.priority,
+    referred: t.referred === true,
+    groupSize: t.groupSize || 1,
+    issuedAt: t.issuedAt,
+    calledAt: t.calledAt || null,
+    servedAt: t.servedAt || null,
+    expiresAt: t.expiresAt,
+    expiredAt: t.expiredAt || null,
+  };
 }
 
 async function getTokenStatus(tokenId) {
@@ -171,14 +203,13 @@ async function getTokenStatus(tokenId) {
   const stateSnap = await refs.queueState().once('value');
   const state = stateSnap.val();
 
-  const analyticsData = await analytics.getTrafficStats();
-  const dynamicWaitSeconds = analyticsData.avgServiceSeconds || config.queue.avgServiceTimeSeconds;
+  const perPerson = await analytics.serviceSecondsFor(token.service);
 
   return {
-    ...token,
+    ...publicToken(token),
     positionInQueue: token.status === TOKEN_STATUS.WAITING ? ahead + 1 : 0,
     peopleAhead: token.status === TOKEN_STATUS.WAITING ? ahead : 0,
-    estimatedWaitSeconds: ahead * dynamicWaitSeconds,
+    estimatedWaitSeconds: ahead * perPerson,
     queueStatus: state.status,
   };
 }
@@ -198,7 +229,7 @@ function sortByPriorityThenNumber(a, b) {
   return a.number - b.number;
 }
 
-async function callNextToken(service = 'general', staffUsername = null) {
+async function callNextToken(service = 'general', staffUsername = null, { auto = false } = {}) {
   const stateSnap = await refs.queueState().once('value');
   const state = stateSnap.val();
   if (state.status === QUEUE_STATUS.PAUSED) {
@@ -244,6 +275,7 @@ async function callNextToken(service = 'general', staffUsername = null) {
     servedAt = Date.now();
     updates[`tokens/${previouslyCalled.id}/status`] = TOKEN_STATUS.SERVED;
     updates[`tokens/${previouslyCalled.id}/servedAt`] = servedAt;
+    Object.assign(updates, boardUpdate({ ...previouslyCalled, status: TOKEN_STATUS.SERVED }));
   }
 
   if (!next) {
@@ -266,6 +298,9 @@ async function callNextToken(service = 'general', staffUsername = null) {
   const calledAt = Date.now();
   updates[`tokens/${next.id}/status`] = TOKEN_STATUS.CALLED;
   updates[`tokens/${next.id}/calledAt`] = calledAt;
+  // Auto mode finishes visits on a timer, so their length says nothing.
+  if (auto) updates[`tokens/${next.id}/autoCalled`] = true;
+  Object.assign(updates, boardUpdate({ ...next, status: TOKEN_STATUS.CALLED, calledAt }));
   updates[`state/currentTokenNumber`] = next.number;
   updates[`state/lastCalledAt`] = calledAt;
 
@@ -325,11 +360,13 @@ async function callNextPriorityToken(staffUsername = null) {
     servedAt = Date.now();
     updates[`tokens/${previouslyCalled.id}/status`] = TOKEN_STATUS.SERVED;
     updates[`tokens/${previouslyCalled.id}/servedAt`] = servedAt;
+    Object.assign(updates, boardUpdate({ ...previouslyCalled, status: TOKEN_STATUS.SERVED }));
   }
 
   const calledAt = Date.now();
   updates[`tokens/${next.id}/status`] = TOKEN_STATUS.CALLED;
   updates[`tokens/${next.id}/calledAt`] = calledAt;
+  Object.assign(updates, boardUpdate({ ...next, status: TOKEN_STATUS.CALLED, calledAt }));
   updates[`state/currentTokenNumber`] = next.number;
   updates[`state/lastCalledAt`] = calledAt;
 
@@ -372,7 +409,7 @@ async function skipToken(tokenId) {
     throw Object.assign(new Error('Only waiting or called tokens can be skipped.'), { statusCode: 400 });
   }
   const now = Date.now();
-  await refs.token(tokenId).update({ status: TOKEN_STATUS.EXPIRED, expiredAt: now, skippedAt: now });
+  await updateToken(token, { status: TOKEN_STATUS.EXPIRED, expiredAt: now, skippedAt: now });
   analytics.logEvent({
     event_type: 'token_skipped',
     token_id: tokenId,
@@ -443,7 +480,7 @@ async function referToken(tokenId, { toService, reason = null, byStaff = null } 
     // Fresh expiry window so a referred (physically present) patient is never swept.
     expiresAt: now + (config.queue.tokenExpirySeconds * 1000),
   };
-  await refs.token(tokenId).update(patch);
+  await updateToken(token, patch);
 
   const merged = { ...token, ...patch };
 
@@ -489,8 +526,13 @@ async function getActiveQueue() {
   calledTokens.forEach(t => { nowServing[t.service] = t; });
 
   const state = stateSnap.val();
+  const today = localDate();
+  const closed = all.filter(t => t.status === TOKEN_STATUS.SERVED || t.status === TOKEN_STATUS.EXPIRED);
+  const closedAt = (t) => t.servedAt || t.expiredAt || t.issuedAt;
 
   return {
+    // Recently finished tokens, so staff can still look one up.
+    finished: closed.sort((a, b) => closedAt(b) - closedAt(a)).slice(0, FINISHED_SHOWN),
     state: {
       ...state,
       pausedServices: Array.isArray(state.pausedServices) ? state.pausedServices : [],
@@ -501,9 +543,9 @@ async function getActiveQueue() {
       totalIssued: all.length,
       waitingCount: waiting.length,
       servedCount: all.filter(t => t.status === TOKEN_STATUS.SERVED).length,
+      servedToday: all.filter(t => t.status === TOKEN_STATUS.SERVED && t.servedAt && localDate(new Date(t.servedAt)) === today).length,
       expiredCount: all.filter(t => t.status === TOKEN_STATUS.EXPIRED).length,
       priorityWaiting: waiting.filter(t => t.priority === 'priority').length,
-      estimatedTotalWaitSeconds: waiting.length * config.queue.avgServiceTimeSeconds,
     },
   };
 }
@@ -515,18 +557,17 @@ async function getWaitingCount() {
 }
 
 async function resetQueue() {
-  await Promise.all([
-    refs.tokens().remove(),
-    refs.counter().set({ value: 0 }),
-    refs.queueState().set({
+  // One write, so no screen sees half of a cleared queue.
+  await db.ref('queue').update({
+    tokens: null,
+    board: null,
+    counter: { value: 0 },
+    state: {
       status: QUEUE_STATUS.RUNNING,
       currentTokenNumber: 0,
-      lastCalledAt: null,
-      pausedAt: null,
-      pausedServices: [],
       autoMode: { enabled: false, intervalSeconds: 0 },
-    }),
-  ]);
+    },
+  });
   analytics.logEvent({ event_type: 'queue_reset', timestamp: Date.now() })
     .catch(err => console.error('[analytics]', err.message));
 }
@@ -553,12 +594,24 @@ async function requeueToken(tokenId) {
     );
   }
 
-  const newToken = await issueToken({
-    service: token.service,
-    priority: token.priority || 'normal',
-    groupSize: token.groupSize || 1,
-    patientName: token.patientName || null,
-  });
+  // One rejoin per ticket. Claimed first, so a double tap cannot take two places.
+  const claim = await db.ref(`queue/tokens/${tokenId}/requeued`).transaction(done => (done ? undefined : true));
+  if (!claim.committed) {
+    throw Object.assign(new Error('This token has already been put back in the queue.'), { statusCode: 409 });
+  }
+
+  let newToken;
+  try {
+    newToken = await issueToken({
+      service: token.service,
+      priority: token.priority || 'normal',
+      groupSize: token.groupSize || 1,
+      patientName: token.patientName || null,
+    });
+  } catch (err) {
+    await db.ref(`queue/tokens/${tokenId}/requeued`).remove();
+    throw err;
+  }
 
   analytics.logEvent({
     event_type: 'token_requeued',
@@ -575,7 +628,7 @@ async function requeueToken(tokenId) {
 module.exports = {
   TOKEN_STATUS, QUEUE_STATUS, TOKEN_PRIORITY,
   ensureInitialized,
-  issueToken, getTokenStatus,
+  issueToken, getTokenStatus, publicToken,
   callNextToken, callNextPriorityToken, skipToken,
   referToken,
   pauseQueue, resumeQueue,

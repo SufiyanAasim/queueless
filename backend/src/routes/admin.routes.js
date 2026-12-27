@@ -1,8 +1,10 @@
 const router = require('express').Router();
+const { guardParams } = require('../utils/account');
 const asyncHandler = require('../utils/asyncHandler');
 const { requireAdmin, requireRole } = require('../middleware/auth');
 const controller = require('../controllers/admin.controller');
 
+guardParams(router, 'id', 'tokenId', 'username');
 router.use(requireAdmin);
 
 router.get('/queue',                    asyncHandler(controller.activeQueue));

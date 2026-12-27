@@ -8,6 +8,10 @@ const { version } = require('../package.json');
 const config = require('./config/env');
 const routes = require('./routes');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
+const { redactUrl } = require('./utils/redact');
+
+morgan.token('url', (req) => redactUrl(req.originalUrl || req.url));
+morgan.token('referrer', () => '-');
 
 function buildApp() {
   const app = express();
@@ -15,7 +19,9 @@ function buildApp() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use(helmet());
+  app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
+  // Answers carry customer details, so no shared cache may keep them.
+  app.use('/api/v1', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use(cors({
     origin: config.corsOrigin.split(',').map(s => s.trim()),
     credentials: false,

@@ -60,6 +60,8 @@ exports.expireStaleTokens = onSchedule(
     for (const t of expirations) {
       updates[`queue/tokens/${t.id}/status`] = TOKEN_STATUS_EXPIRED;
       updates[`queue/tokens/${t.id}/expiredAt`] = now;
+      // The public copy lists active tokens only (see backend board.service.js).
+      updates[`queue/board/n${t.number}`] = null;
     }
     await db.ref().update(updates);
 

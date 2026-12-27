@@ -3,7 +3,7 @@
  *
  * Subscribes to the event bus and turns domain events into per-user
  * notifications. Like messaging, notification content is stored in RTDB but
- * served only through the JWT API; a content-free `notificationSignals/$user`
+ * served only through the JWT API; a content-free `signals/notifications`
  * node drives real-time delivery.
  */
 const crypto = require('crypto');
@@ -22,7 +22,7 @@ async function createNotification({ recipients = [], type = 'system', title, bod
     await refs.notification(username, id).set({
       id, type, title, body, link, read: false, createdAt: now,
     });
-    await refs.notificationSignal(username).set({ updatedAt: now });
+    await refs.notificationSignal().set({ updatedAt: now });
   }));
   return { delivered: unique.length };
 }
@@ -37,7 +37,7 @@ async function markRead(username, id) {
   const snap = await refs.notification(username, id).once('value');
   if (!snap.exists()) throw Object.assign(new Error('Notification not found.'), { statusCode: 404 });
   await refs.notification(username, id).update({ read: true });
-  await refs.notificationSignal(username).set({ updatedAt: Date.now() });
+  await refs.notificationSignal().set({ updatedAt: Date.now() });
   return { id, read: true };
 }
 
@@ -46,7 +46,7 @@ async function markAllRead(username) {
   const all = snap.val() || {};
   const ids = Object.keys(all).filter(id => !all[id].read);
   await Promise.all(ids.map(id => refs.notification(username, id).update({ read: true })));
-  if (ids.length) await refs.notificationSignal(username).set({ updatedAt: Date.now() });
+  if (ids.length) await refs.notificationSignal().set({ updatedAt: Date.now() });
   return { marked: ids.length };
 }
 

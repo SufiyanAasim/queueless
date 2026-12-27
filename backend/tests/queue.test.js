@@ -145,20 +145,23 @@ describe('Token referral', () => {
     const res = await request(app)
       .post(`/api/v1/admin/queue/refer/${t.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ toService: 'eye', reason: 'prescribed eye exam' });
+      .send({ toService: 'eye_specialist', reason: 'prescribed eye exam' });
 
     expect(res.status).toBe(200);
-    expect(res.body.referred.service).toBe('eye');
+    expect(res.body.referred.service).toBe('eye_specialist');
     expect(res.body.referred.number).toBe(t.number);  // same number follows the patient
     expect(res.body.referred.referred).toBe(true);
     expect(res.body.from).toBe('general');
-    expect(res.body.to).toBe('eye');
+    expect(res.body.to).toBe('eye_specialist');
 
     // The token is now merged into the eye counter's queue as waiting.
     const status = await request(app).get(`/api/v1/tokens/${t.id}`);
-    expect(status.body.service).toBe('eye');
+    expect(status.body.service).toBe('eye_specialist');
     expect(status.body.status).toBe('waiting');
-    expect(status.body.patientName).toBe('John Roe');
+    // The name stays with the staff; a ticket link never shows it.
+    expect(status.body.patientName).toBeUndefined();
+    const active = await request(app).get('/api/v1/admin/queue').set('Authorization', `Bearer ${adminToken}`);
+    expect(active.body.waiting.find(x => x.id === t.id).patientName).toBe('John Roe');
   });
 
   test('rejects referral to the same counter', async () => {
@@ -174,7 +177,7 @@ describe('Token referral', () => {
     const res = await request(app)
       .post('/api/v1/admin/queue/refer/00000000-0000-0000-0000-000000000000')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ toService: 'eye' });
+      .send({ toService: 'eye_specialist' });
     expect(res.status).toBe(404);
   });
 });

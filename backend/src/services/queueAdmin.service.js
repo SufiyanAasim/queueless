@@ -185,18 +185,19 @@ async function getQueueOverviewById(id) {
 
 /** Per-queue live snapshot for the management dashboard (cards). */
 async function getQueuesOverview() {
-  const [queues, active] = await Promise.all([
+  const [queues, active, stats] = await Promise.all([
     listQueues({ includeArchived: true }),
     queueService.getActiveQueue(),
+    require('./analytics.service').getTrafficStats(),
   ]);
-  const tokens = [...(active.waiting || []), ...Object.values(active.nowServing || {})];
 
   return queues.map(q => {
     const waiting = (active.waiting || []).filter(t => t.service === q.key);
     const serving = (active.nowServing || {})[q.key] || null;
-    const avg = q.avgServiceSeconds || 180;
+    const avg = q.avgServiceSeconds || stats.serviceTimes?.[q.key]?.seconds || stats.avgServiceSeconds;
     return {
       ...q,
+      configuredServiceSeconds: q.avgServiceSeconds || null,
       waitingCount: waiting.length,
       nowServing: serving ? serving.number : null,
       estimatedWaitSeconds: waiting.length * avg,
@@ -233,7 +234,7 @@ async function getWorkload() {
       waitingCount,
       nowServing: serving[key]?.number ?? null,
       avgServiceSeconds: null,
-      estimatedWaitSeconds: waitingCount * stats.avgServiceSeconds,
+      estimatedWaitSeconds: waitingCount * (stats.serviceTimes?.[key]?.seconds || stats.avgServiceSeconds),
       atCapacity: false,
     };
   })];
