@@ -9,7 +9,7 @@ code and vice-versa (CI is path-filtered; hosts use `rootDir`).
    `package.json`).
 2. Framework: Vite (auto-detected); `frontend/vercel.json` provides SPA
    rewrites.
-3. Node 20.19+ (matching `frontend/package.json`).
+3. Node 24.12+ (matching `frontend/package.json`).
 4. Add all `VITE_*` variables from `frontend/.env.example`, with
    `VITE_API_BASE_URL` pointing at the Render backend
    (e.g. `https://<service>.onrender.com/api/v1`).

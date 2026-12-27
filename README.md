@@ -154,7 +154,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Vite | 8 | Build tool and dev server |
 | React Router DOM | 7 | Client-side routing |
 | Tailwind CSS | 4 | Utility-first styling with custom design tokens |
-| Firebase JS SDK | 12 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
+| Firebase JS SDK | 13 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
 | Axios | 1 | HTTP client with JWT interceptors |
 | canvas-confetti | — | Confetti animation on token called |
 | qrcode | — | QR code generation |
