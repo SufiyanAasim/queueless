@@ -36,6 +36,8 @@ function buildApp() {
   app.use('/api/v1/uploads', express.json({ limit: '4mb' })); // 2MB file ≈ 2.7MB base64
   app.use(express.json({ limit: '10kb' }));
   app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+  // Without a body Express leaves req.body undefined. The controllers read fields from it.
+  app.use((req, res, next) => { req.body ??= {}; next(); });
 
   if (!config.isProduction) app.use(morgan('dev'));
   else app.use(morgan('combined'));

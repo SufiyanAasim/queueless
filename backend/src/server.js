@@ -25,7 +25,12 @@ async function main() {
   console.log('[boot] Firebase state initialized.');
 
   const app = buildApp();
-  const server = app.listen(config.port, () => {
+  const server = app.listen(config.port, (err) => {
+    // Express also reports a failed start here, such as a port already in use.
+    if (err) {
+      console.error('[boot] Could not listen:', err.message);
+      process.exit(1);
+    }
     console.log(`[boot] API listening on port ${config.port}`);
     console.log(`[boot] CORS origin: ${config.corsOrigin}`);
     console.log(`[boot] Analytics sink: ${config.analytics.sink}`);

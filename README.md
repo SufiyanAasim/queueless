@@ -164,7 +164,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Technology | Version | Purpose |
 |---|---|---|
 | Node.js | 20 | JavaScript runtime |
-| Express | 4 | REST API framework |
+| Express | 5 | REST API framework |
 | Firebase Admin SDK | 14 | Realtime Database writes, atomic multi-path updates |
 | MongoDB Atlas | via `mongodb` driver | Analytics event store (dual-written with CSV) |
 | JSON Web Tokens | — | Admin and staff authentication, role + service claims |
@@ -172,7 +172,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (147 tests) |
+| Jest + Supertest | — | Unit and integration tests (148 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
