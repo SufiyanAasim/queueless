@@ -33,7 +33,7 @@ Customer browser ──REST──▶ Express API ──Admin SDK──▶ Fireba
 - **Browsers cannot write to RTDB at all.** Every write goes through the API.
 - **Browsers can read four nodes only**: `queue/state`, `queue/board`,
   `queue/announcement` and `signals`. The board lists active tokens by number,
-  with their counter, status and times. Names, notes, emails and ticket ids
+  with their counter, status, times and place in line. Names, notes, emails and ticket ids
   stay in `queue/tokens`, which only the API reads.
 - **MongoDB + CSV** are the analytical event log (dual-write, both optional).
 

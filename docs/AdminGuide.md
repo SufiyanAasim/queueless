@@ -10,6 +10,16 @@ default queues), display-board welcome message, SLA wait target, and the
 daily auto-reset time (clock picker). Saving updates the status bar
 immediately.
 
+**Daily summary by email**: up to five addresses and a time. The email has
+the day's totals and no customer names. It needs the SMTP settings on the
+server.
+
+## Display board (`/display`)
+
+Open it on the wall screen and pick a voice at the top: English, Urdu or both.
+Click the screen once so the browser allows sound. The controls fade when
+nobody is at the screen, and the choice is kept on that device.
+
 ## Dashboard (`/admin`)
 
 - Per-counter columns: now serving (with live "serving for" timer),

@@ -4,6 +4,37 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v1.7.0 — Helios
+
+Codename **Helios** · _Voice_. The wall display calls numbers aloud, customer pages speak Urdu, late customers keep their number, and the day ends with a summary.
+
+### 🔊 Voice calls
+
+- The display board reads each called number and its counter aloud in English, Urdu or both, after a chime.
+- It uses the voices installed on the device, so nothing leaves it. The choice is kept per screen, and the controls fade when nobody is there.
+
+### 🌐 Urdu
+
+- Every customer page and the display board switch to Urdu from the header, with the layout mirrored from right to left.
+- Built-in services, wait times, dates and error messages are translated.
+
+### 🕒 Running late
+
+- A waiting customer can let the next three people go first and keep the same number, up to twice per ticket.
+- The public board carries the new place, so phones, the wall and the counter agree on the order.
+
+### 📬 Daily summary
+
+- One email a day with tokens, waits, the busiest counter and hour, and the rating. Totals only, no customer names.
+- Up to five addresses, at a chosen time or just before the daily reset. It can also be sent by hand from Settings.
+- The addresses are never part of the public settings.
+
+### 🧪 Tests
+
+- The backend has 120 tests, with a new suite for the line order and the summary.
+
+---
+
 ## QueueLess v1.6.5 — Sirius
 
 Codename **Sirius** · _Clarity_. Private ticket data, steady forecasts, updated dependencies, and one frame for every page.
