@@ -342,6 +342,7 @@ function steadyMean(values) {
  * made the two chase each other.
  */
 const MIN_DAYS_FOR_HOURS = 3;
+const MIN_VISITS_FOR_HOURS = 30;
 const WINDOW_DAYS = 28;
 const RECENT_VISITS = 200;
 const MIN_FINISHED_VISITS = 5;
@@ -360,17 +361,19 @@ function typicalServiceSeconds(tokens) {
   return { seconds: Math.max(MIN_VISIT_SECONDS, Math.round(visits[Math.floor(visits.length / 2)])), samples: visits.length };
 }
 
-/** Seconds per person at one counter: what the admin set, else what was observed there, else overall. */
 /**
  * How busy each hour normally is, as a share of the busiest one. Shares and not
- * counts, because anyone can read them. Null until there are enough days.
+ * counts, because anyone can read them. Null until there are enough days and
+ * visits: with a handful, one person makes an hour look like the busiest.
  */
 function busyHours({ arrivalsPerHour = {}, daysObserved = 0 } = {}) {
   const top = Math.max(0, ...Object.values(arrivalsPerHour));
-  if (daysObserved < MIN_DAYS_FOR_HOURS || !top) return null;
+  const visits = Object.values(arrivalsPerHour).reduce((a, n) => a + n, 0) * daysObserved;
+  if (daysObserved < MIN_DAYS_FOR_HOURS || visits < MIN_VISITS_FOR_HOURS) return null;
   return Object.fromEntries(Object.entries(arrivalsPerHour).map(([h, n]) => [h, Math.round((n / top) * 100)]));
 }
 
+/** Seconds per person at one counter: what the admin set, else what was observed there, else overall. */
 async function serviceSecondsFor(service) {
   const [stats, queues] = await Promise.all([getTrafficStats(), refs.queues().once('value').catch(() => null)]);
   const set = Object.values(queues?.val() || {}).find(q => q.key === service && !q.archived)?.avgServiceSeconds;

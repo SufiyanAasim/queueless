@@ -262,10 +262,11 @@ describe('closed and full counters', () => {
   });
 });
 
-test('busy hours are shares, and appear only after enough days', () => {
+test('busy hours are shares, and appear only after enough days and visits', () => {
   const arrivalsPerHour = { 9: 4, 10: 8, 11: 2 };
   expect(analytics.busyHours({ arrivalsPerHour, daysObserved: 2 })).toBeNull();
   expect(analytics.busyHours({ arrivalsPerHour, daysObserved: 5 })).toEqual({ 9: 50, 10: 100, 11: 25 });
+  expect(analytics.busyHours({ arrivalsPerHour: { 12: 0.25, 14: 0.25, 15: 0.25, 18: 0.25 }, daysObserved: 4 })).toBeNull();
   expect(analytics.busyHours({})).toBeNull();
 });
 
