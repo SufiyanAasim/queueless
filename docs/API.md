@@ -13,7 +13,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/health` | public | Liveness probe |
-| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days of figures) |
+| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
 | GET | `/announcement` | public | Current broadcast banner |
 
 ## Tokens (customer)
