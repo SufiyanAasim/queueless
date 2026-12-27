@@ -6,7 +6,7 @@ QueueLess is a cloud-native monorepo with four independently deployed modules.
 
 ```
 frontend/   React 19 + Vite SPA ──────────▶ Vercel   (static + CDN)
-backend/    Node 20 + Express REST API ───▶ Render   (web service)
+backend/    Node 22 + Express REST API ───▶ Render   (web service)
 firebase/   RTDB rules + Cloud Functions ─▶ Firebase (Spark plan)
 analytics/  Python pandas + scikit-learn ─▶ CI artifact (predictions.json)
 ```

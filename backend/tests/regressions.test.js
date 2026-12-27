@@ -54,6 +54,19 @@ describe('sessions survive a wrong password in a form', () => {
   });
 });
 
+test('a request without a body gets a normal answer, not a server error', async () => {
+  const post = (path, token) => request(app).post(`/api/v1${path}`).set(token ? as(token) : {});
+  expect((await post('/auth/login')).status).toBe(400);
+  expect((await post('/staff/login/pin')).status).toBe(400);
+  expect((await post('/feedback')).status).toBe(400);
+  expect((await post('/appointments')).status).toBe(400);
+  expect((await post('/admin/staff', admin)).status).toBe(400);
+  expect((await post('/admin/queue/pause-service', admin)).status).toBe(400);
+  expect((await post('/staff/change-password', staff)).status).toBe(400);
+  await issue();
+  expect((await post('/staff/queue/call-next', staff)).status).toBe(200);
+});
+
 describe('staff no-show', () => {
   test('staff can skip a token at their own counter', async () => {
     const t = await issue();

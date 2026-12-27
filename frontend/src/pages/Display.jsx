@@ -93,13 +93,13 @@ export default function Display() {
             <>
               <div className="text-xl lg:text-3xl font-medium text-graphite">{t('Now serving')}</div>
               <div className="font-semibold leading-[0.95] tracking-[-0.05em] text-accent whitespace-nowrap" style={{ fontSize: `clamp(5rem, min(17vw, ${beside.length ? 27 : latest.desk ? 34 : 42}vh), 21rem)` }}>{tokenCode(latest, cfg.industry)}</div>
-              <div className="mt-4 text-2xl lg:text-5xl leading-snug font-semibold tracking-[-0.025em]">{t('Please go to {service}', { service: t(labelOf(latest.service)) })}</div>
-              {latest.desk && <div className="mt-4 self-start rounded-panel bg-accent text-on-accent px-6 py-3 text-3xl lg:text-5xl leading-tight font-semibold tracking-[-0.03em]"><bdi>{deskName(latest.desk, t)}</bdi></div>}
+              <div className="mt-4 text-2xl lg:text-5xl leading-snug lg:leading-none font-semibold tracking-[-0.025em]">{t('Please go to {service}', { service: t(labelOf(latest.service)) })}</div>
+              {latest.desk && <div className="mt-4 self-start rounded-panel bg-accent text-on-accent px-6 py-3 text-3xl lg:text-5xl leading-tight lg:leading-none font-semibold tracking-[-0.03em]"><bdi>{deskName(latest.desk, t)}</bdi></div>}
               {beside.length > 0 && (
                 <ul className="mt-6 pt-5 border-t border-rule flex flex-wrap gap-x-12 gap-y-4">
                   {beside.slice(-5).map(o => (
                     <li key={o.id}>
-                      <div className="text-3xl lg:text-5xl leading-tight font-semibold tracking-[-0.04em]">{tokenCode(o, cfg.industry)}</div>
+                      <div className="text-3xl lg:text-5xl leading-tight lg:leading-none font-semibold tracking-[-0.04em]">{tokenCode(o, cfg.industry)}</div>
                       <div className="text-lg lg:text-xl text-graphite"><bdi>{o.desk ? deskName(o.desk, t) : t('At the counter')}</bdi></div>
                     </li>
                   ))}
@@ -127,7 +127,7 @@ export default function Display() {
                     <div className="text-lg lg:text-xl font-semibold truncate">{t(s.title)}</div>
                     <div className="text-graphite">{!known ? '\u00a0' : closed && !count ? t(closed) : count ? t('{n} waiting', { n: count }) : t('No wait')}{here.length > 1 && `${t(', ')}${t('{n} desks', { n: here.length })}`}{here.length === 1 && called.desk && <>{t(', ')}<bdi>{deskName(called.desk, t)}</bdi></>}</div>
                   </div>
-                  <div className={`font-semibold tracking-[-0.04em] leading-tight ${dense ? 'text-3xl' : 'text-4xl lg:text-5xl'} ${called ? '' : 'text-ash'}`}>
+                  <div className={`font-semibold tracking-[-0.04em] leading-tight ${dense ? 'text-3xl' : 'text-4xl lg:text-5xl lg:leading-none'} ${called ? '' : 'text-ash'}`}>
                     {called ? tokenCode(called, cfg.industry) : !known ? '\u00a0' : closed ? '' : t('Free')}
                   </div>
                 </li>

@@ -1,6 +1,60 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/* Also on touch screens, where Tailwind would leave hover styles out. */
+@custom-variant hover (&:hover);
+
+/* Colours are the variables below, so one class works in both the light and the
+   dark theme and pages never need their own `dark:` variants. */
+@theme inline {
+  --color-ground: rgb(var(--ground));
+  --color-ink: rgb(var(--ink));
+  --color-graphite: rgb(var(--graphite));
+  --color-ash: rgb(var(--ash));
+  --color-accent: rgb(var(--accent));
+  --color-on-accent: rgb(var(--on-accent));
+  --color-success: rgb(var(--success));
+  --color-warn: rgb(var(--warn));
+  /* Already translucent, so these take no opacity modifier. */
+  --color-rule: var(--line);
+  --color-field: var(--field);
+  --color-field-line: var(--field-line);
+  --color-accent-soft: var(--accent-soft);
+  --color-success-soft: var(--success-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-hover: var(--hover);
+
+  --font-sans: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Fixed line heights, so smaller text inside a block keeps the line height of the block. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+
+  --animate-shake: shake 0.5s ease-in-out;
+  --animate-called: called 1.6s ease-in-out 3;
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  @keyframes called {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+}
 
 :root {
   --ground: 228 233 237;
@@ -78,8 +132,18 @@
     outline: 2px solid rgb(var(--accent));
     outline-offset: 2px;
   }
-  ::placeholder { color: rgb(var(--ash)); opacity: 1; }
-  select option { background: var(--glass-solid); color: rgb(var(--ink)); }
+  /* Colour transitions include the outline, which would otherwise fade in on focus. */
+  * { outline-color: rgb(var(--accent)); }
+  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+  /* Browser defaults that Tailwind resets and these pages are laid out with. */
+  button, input, select, textarea { font-variant-numeric: normal; }
+  [type='search'] { appearance: textfield; }
+  ::-webkit-datetime-edit-fields-wrapper { padding: 1px 0; }
+  ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field,
+  ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-meridiem-field { padding-block: 1px; }
+  th, td { padding: 1px; }
+  ::placeholder { color: #9ca3af; opacity: 1; }
+  select option { padding: 0 2px 1px; background: var(--glass-solid); color: rgb(var(--ink)); }
 }
 
 @layer components {
@@ -118,32 +182,32 @@
   .link { @apply font-semibold text-accent underline underline-offset-[3px] decoration-1 hover:text-ink; }
 
   /* ── Controls ─────────────────────────────────────────────────────────── */
-  .btn {
+  .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-icon {
     @apply inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-control border
            text-sm font-semibold leading-none text-center transition-colors
            disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply btn bg-accent border-accent text-on-accent;
+    @apply bg-accent border-accent text-on-accent;
   }
   .btn-primary:hover:not(:disabled) { filter: brightness(0.92); }
-  .btn-secondary {
-    @apply btn bg-field border-field-line text-ink;
+  .btn-secondary, .btn-icon {
+    @apply bg-field border-field-line text-ink;
   }
-  .btn-secondary:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.55); }
+  .btn-secondary:hover:not(:disabled), .btn-icon:hover:not(:disabled) { border-color: rgb(var(--ink) / 0.55); }
   .btn-danger {
-    @apply btn bg-transparent border-accent text-accent;
+    @apply bg-transparent border-accent text-accent;
   }
   .btn-danger:hover:not(:disabled) { background: var(--accent-soft); }
   .btn-sm { @apply min-h-[34px] px-3 text-[13px]; }
-  .btn-lg { @apply min-h-[52px] px-6 text-base; }
-  .btn-icon { @apply btn-secondary w-[42px] px-0 shrink-0; }
-  .btn-secondary.popover { background: var(--glass-solid); }
+  .btn-lg { @apply min-h-[52px] px-6 text-base leading-6; }
+  .btn-icon { @apply w-[42px] px-0 shrink-0; }
+  .btn-secondary.popover, .btn-icon.popover { background: var(--glass-solid); }
   .btn-text { @apply inline-flex items-center min-h-[28px] text-[13px] font-semibold text-graphite hover:text-ink disabled:opacity-50; }
 
   .field {
     @apply w-full min-h-[42px] rounded-control border border-field-line bg-field px-3 py-2
-           text-[15px] text-ink focus:outline-none focus:border-accent;
+           text-[15px] text-ink focus:outline-hidden focus:border-accent;
     box-shadow: none;
   }
   .field:focus { box-shadow: 0 0 0 1px rgb(var(--accent)); }

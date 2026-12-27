@@ -12,7 +12,7 @@
 ![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
-![Backend](https://img.shields.io/badge/backend-Node%2020%20%2B%20Express-339933)
+![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
 ![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
@@ -153,8 +153,8 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | React | 19 | UI component framework |
 | Vite | 8 | Build tool and dev server |
 | React Router DOM | 7 | Client-side routing |
-| Tailwind CSS | 3 | Utility-first styling with custom design tokens |
-| Firebase JS SDK | 12 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
+| Tailwind CSS | 4 | Utility-first styling with custom design tokens |
+| Firebase JS SDK | 13 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
 | Axios | 1 | HTTP client with JWT interceptors |
 | canvas-confetti | — | Confetti animation on token called |
 | qrcode | — | QR code generation |
@@ -163,8 +163,8 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 
 | Technology | Version | Purpose |
 |---|---|---|
-| Node.js | 20 | JavaScript runtime |
-| Express | 4 | REST API framework |
+| Node.js | 22.24+ | JavaScript runtime |
+| Express | 5 | REST API framework |
 | Firebase Admin SDK | 14 | Realtime Database writes, atomic multi-path updates |
 | MongoDB Atlas | via `mongodb` driver | Analytics event store (dual-written with CSV) |
 | JSON Web Tokens | — | Admin and staff authentication, role + service claims |
@@ -172,7 +172,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (147 tests) |
+| Jest + Supertest | — | Unit and integration tests (148 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -304,10 +304,11 @@ queueless/
 │   │   │   └── usePushNotification.js
 │   │   ├── services/api.js         # Axios client, JWT interceptors, all API calls
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
+│   │   ├── index.css               # Tailwind theme (colours, fonts, radii) and shared classes
 │   │   ├── i18n/ur.js              # Urdu text for the customer pages
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
-│   ├── tailwind.config.js
+│   ├── vite.config.js
 │   ├── vercel.json                 # SPA rewrites (/* → /index.html)
 │   └── package.json
 │

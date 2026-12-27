@@ -9,7 +9,7 @@ code and vice-versa (CI is path-filtered; hosts use `rootDir`).
    `package.json`).
 2. Framework: Vite (auto-detected); `frontend/vercel.json` provides SPA
    rewrites.
-3. Node 20.19+ (matching `frontend/package.json`).
+3. Node 24.12+ (matching `frontend/package.json`).
 4. Add all `VITE_*` variables from `frontend/.env.example`, with
    `VITE_API_BASE_URL` pointing at the Render backend
    (e.g. `https://<service>.onrender.com/api/v1`).
@@ -22,6 +22,8 @@ PRs get preview URLs.
 1. New Web Service → connect repo → **Root Directory: `backend`** (or use
    the `render.yaml` blueprint).
 2. Build `npm ci`, start `node src/server.js` (from `render.yaml`).
+   Render picks Node from `engines` in `backend/package.json`. A `NODE_VERSION`
+   variable in the dashboard wins over it, and must be 22.24 or newer.
 3. Set secrets in the dashboard (everything `sync: false`):
    `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `FIREBASE_PROJECT_ID`,
    `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_DATABASE_URL`,
