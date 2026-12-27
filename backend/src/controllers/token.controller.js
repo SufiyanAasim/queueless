@@ -30,4 +30,9 @@ async function delayToken(req, res) {
   res.json({ passed, token: await queueService.getTokenStatus(req.params.id) });
 }
 
-module.exports = { takeToken, getTokenStatus, requeueToken, delayToken };
+async function returnToken(req, res) {
+  await queueService.returnToken(req.params.id);
+  res.json({ token: await queueService.getTokenStatus(req.params.id) });
+}
+
+module.exports = { takeToken, getTokenStatus, requeueToken, delayToken, returnToken };

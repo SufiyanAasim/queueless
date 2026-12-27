@@ -341,6 +341,7 @@ function steadyMean(values) {
  * interval, and the interval is worked out from this figure, so counting them
  * made the two chase each other.
  */
+const MIN_DAYS_FOR_HOURS = 3;
 const WINDOW_DAYS = 28;
 const RECENT_VISITS = 200;
 const MIN_FINISHED_VISITS = 5;
@@ -360,6 +361,16 @@ function typicalServiceSeconds(tokens) {
 }
 
 /** Seconds per person at one counter: what the admin set, else what was observed there, else overall. */
+/**
+ * How busy each hour normally is, as a share of the busiest one. Shares and not
+ * counts, because anyone can read them. Null until there are enough days.
+ */
+function busyHours({ arrivalsPerHour = {}, daysObserved = 0 } = {}) {
+  const top = Math.max(0, ...Object.values(arrivalsPerHour));
+  if (daysObserved < MIN_DAYS_FOR_HOURS || !top) return null;
+  return Object.fromEntries(Object.entries(arrivalsPerHour).map(([h, n]) => [h, Math.round((n / top) * 100)]));
+}
+
 async function serviceSecondsFor(service) {
   const [stats, queues] = await Promise.all([getTrafficStats(), refs.queues().once('value').catch(() => null)]);
   const set = Object.values(queues?.val() || {}).find(q => q.key === service && !q.archived)?.avgServiceSeconds;
@@ -427,4 +438,4 @@ async function close() {
   mongoTokensCollection = null;
 }
 
-module.exports = { logEvent, close, exportEventsCsv, CSV_COLUMNS, getTrafficStats, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };
+module.exports = { logEvent, close, exportEventsCsv, CSV_COLUMNS, getTrafficStats, busyHours, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };

@@ -10,7 +10,8 @@ const routes = require('./routes');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { redactUrl } = require('./utils/redact');
 
-const LATE_PATH = /^\/[^/]+\/late\/?$/;
+// Changes to an existing ticket: running late, or back after a missed call.
+const TICKET_CHANGE = /^\/[^/]+\/(late|back)\/?$/;
 
 morgan.token('url', (req) => redactUrl(req.originalUrl || req.url));
 morgan.token('referrer', () => '-');
@@ -56,8 +57,8 @@ function buildApp() {
     legacyHeaders: false,
     // Only creating tokens is limited. Customers on one shared network all poll
     // their own token status, and must not lock each other out.
-    // Moving back in line needs the ticket's own link and has its own limit.
-    skip: (req) => req.method !== 'POST' || LATE_PATH.test(req.path),
+    // Changing a ticket needs its own private link and has its own limit.
+    skip: (req) => req.method !== 'POST' || TICKET_CHANGE.test(req.path),
     message: { error: 'Slow down - too many token requests from this address.' },
   });
   app.use('/api/v1/tokens', takeTokenLimiter);
@@ -66,7 +67,7 @@ function buildApp() {
     max: 60,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => !LATE_PATH.test(req.path),
+    skip: (req) => !TICKET_CHANGE.test(req.path),
     message: { error: 'Too many requests from this address. Please wait a minute.' },
   }));
 

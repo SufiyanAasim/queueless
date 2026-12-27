@@ -128,7 +128,7 @@ async function getPredictions() {
       label: q.label,
       waitingCount: q.waitingCount,
       avgServiceSeconds: Math.round(seconds),
-      predictedWaitSeconds: Math.round(q.waitingCount * seconds),
+      predictedWaitSeconds: Math.round((q.waitingCount * seconds) / Math.max(1, q.desksServing || 0)),
       confidence: confidenceFromSamples(samples),
       basis,
     };

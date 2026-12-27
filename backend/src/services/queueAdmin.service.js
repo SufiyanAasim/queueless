@@ -200,8 +200,9 @@ async function getQueuesOverview() {
       configuredServiceSeconds: q.avgServiceSeconds || null,
       waitingCount: waiting.length,
       nowServing: serving ? serving.number : null,
-      estimatedWaitSeconds: waiting.length * avg,
-      atCapacity: q.capacity != null && waiting.length >= q.capacity,
+      desksServing: active.called.filter(t => t.service === q.key).length,
+      estimatedWaitSeconds: Math.round((waiting.length * avg) / queueService.desksAt(active.called, q.key)),
+      atCapacity: q.capacity > 0 && waiting.length >= q.capacity,
     };
   });
 }
@@ -232,9 +233,10 @@ async function getWorkload() {
       label: labelFromKey(key),
       enabled: true,
       waitingCount,
+      desksServing: active.called.filter(t => t.service === key).length,
       nowServing: serving[key]?.number ?? null,
       avgServiceSeconds: null,
-      estimatedWaitSeconds: waitingCount * (stats.serviceTimes?.[key]?.seconds || stats.avgServiceSeconds),
+      estimatedWaitSeconds: Math.round((waitingCount * (stats.serviceTimes?.[key]?.seconds || stats.avgServiceSeconds)) / queueService.desksAt(active.called, key)),
       atCapacity: false,
     };
   })];

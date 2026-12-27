@@ -25,6 +25,9 @@ function entryFor(token) {
     referred: token.referred === true,
     issuedAt: token.issuedAt,
     calledAt: token.calledAt || null,
+    // Which desk to walk to, and when the number was announced again.
+    desk: token.desk || null,
+    recalledAt: token.recalledAt || null,
   };
 }
 
