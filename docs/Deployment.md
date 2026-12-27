@@ -22,6 +22,8 @@ PRs get preview URLs.
 1. New Web Service → connect repo → **Root Directory: `backend`** (or use
    the `render.yaml` blueprint).
 2. Build `npm ci`, start `node src/server.js` (from `render.yaml`).
+   Render picks Node from `engines` in `backend/package.json`. A `NODE_VERSION`
+   variable in the dashboard wins over it, and must be 22.24 or newer.
 3. Set secrets in the dashboard (everything `sync: false`):
    `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `FIREBASE_PROJECT_ID`,
    `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_DATABASE_URL`,

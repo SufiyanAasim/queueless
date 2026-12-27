@@ -12,7 +12,7 @@
 ![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
-![Backend](https://img.shields.io/badge/backend-Node%2020%20%2B%20Express-339933)
+![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
 ![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
@@ -163,7 +163,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 
 | Technology | Version | Purpose |
 |---|---|---|
-| Node.js | 20 | JavaScript runtime |
+| Node.js | 22.24+ | JavaScript runtime |
 | Express | 5 | REST API framework |
 | Firebase Admin SDK | 14 | Realtime Database writes, atomic multi-path updates |
 | MongoDB Atlas | via `mongodb` driver | Analytics event store (dual-written with CSV) |
