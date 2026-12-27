@@ -41,6 +41,22 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 
 ---
 
+## 📸 Screenshots
+
+<div align="center">
+
+| | |
+|:---:|:---:|
+| ![Start page](docs/images/screenshots/home.png)<br>**Start page** | ![Live ticket, with running late](docs/images/screenshots/ticket.png)<br>**Live ticket, with running late** |
+| ![Queue control](docs/images/screenshots/queue-control.png)<br>**Queue control** | ![Analytics](docs/images/screenshots/analytics.png)<br>**Analytics** |
+| ![Display board with voice calls](docs/images/screenshots/display.png)<br>**Display board with voice calls** | ![Customer pages in Urdu](docs/images/screenshots/urdu.png)<br>**Customer pages in Urdu** |
+
+</div>
+
+_Taken from v1.7.0 with demo data._
+
+---
+
 ## ✨ Features
 
 ### Customer-facing
