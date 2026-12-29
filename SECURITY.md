@@ -58,4 +58,6 @@ Out of scope:
   "signal" nodes for real-time refresh.
 - Passwords and PINs are bcrypt-hashed; login and token issuance are
   rate-limited; the AI assistant is rate-limited per user.
+- The weekly model training runs on GitHub without access to the database. The
+  backend gives it visit times only, for a key that opens nothing else.
 - Sensitive admin actions are recorded in an append-only audit log.

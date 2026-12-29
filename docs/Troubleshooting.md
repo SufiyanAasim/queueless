@@ -104,9 +104,12 @@ Open **Model training** in the admin portal. It shows which part is missing.
 For the details, open **Actions > Model Retraining** on GitHub and read the
 summary of the run.
 
-- *ANALYTICS_MONGO_URI is not set*: add the secret.
-- *Could not read the events from MongoDB*: check the user's password, its read
-  access and the Network Access list in Atlas.
+- *TRAINING_KEY or BACKEND_URL is not set*: add the secret and the variable.
+- *The backend refused the key*: the value on Render and on GitHub differs.
+- *The backend has no training export*: `TRAINING_KEY` or `MONGO_URI` is missing on
+  Render, or the backend is older than v2.0.0.
+- *The backend or its database did not answer*: open the backend's address in a
+  browser, then look at **Database cluster** on the Model training page.
 - *Training needs 100 over 5 days*: there are too few finished visits so far.
   Visits that auto mode closed do not count.
 - *Could not open the pull request*: allow it under **Settings > Actions >

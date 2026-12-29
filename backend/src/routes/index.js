@@ -14,6 +14,8 @@ router.use(require('./messaging.routes')); // /conversations, /directory (per-ro
 router.use(require('./share.routes'));     // /shares (auth), /share/:id (public capability)
 router.use(require('./upload.routes'));    // /uploads (auth) — RTDB-backed shared files
 
+router.use('/training', require('./training.routes'));
+
 router.post('/feedback', branchFromToken(req => req.body.tokenId), asyncHandler(require('../controllers/feedback.controller').submitFeedback));
 
 router.get('/config', asyncHandler(async (req, res) => {

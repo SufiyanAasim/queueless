@@ -14,7 +14,7 @@
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-198%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-204%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -183,7 +183,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (198 tests) |
+| Jest + Supertest | — | Unit and integration tests (204 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -597,7 +597,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **198 tests** (Jest + Supertest) covering the
+The backend ships **204 tests** (Jest + Supertest) covering the
 queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
@@ -608,7 +608,7 @@ cd backend && npm test
 
 The frontend gate is the production build (`npm run build`); UI flows are
 verified manually in **both light and dark mode**. The analytics pipeline
-has a CI smoke test and 13 tests for the retraining rules
+has a CI smoke test and 17 tests for the retraining rules
 (`python -m unittest discover -s tests`).
 See [docs/Development.md](docs/Development.md).
 

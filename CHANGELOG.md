@@ -28,9 +28,14 @@ Codename **Atlas** · _Reach_. One installation can now run several branches.
 - Links and codes for the kiosk and the home page name their branch.
 - The customer pages also work in a browser that blocks storage.
 
+### 🧠 Training without database access
+
+- The weekly retraining asks the backend for its data, so MongoDB can stay closed to everyone else.
+- It gets visit times and counters only. The new `TRAINING_KEY` opens nothing else.
+
 ### 🧪 Tests
 
-- The backend has 198 tests, and the training scripts have 13.
+- The backend has 204 tests, and the training scripts have 17.
 
 ---
 

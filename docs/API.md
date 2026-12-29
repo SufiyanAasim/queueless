@@ -109,6 +109,7 @@ access gets 403 with code `BRANCH_DENIED` and `branches`, the ids they may use.
 | GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) of the current branch |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
 | GET | `/admin/training` | Retraining status: `{model, cluster, visits, pipeline}`. Each part has its own `state`, so one that is down does not hide the others |
+| GET | `/training/events` | For the weekly retraining only, with `TRAINING_KEY` as the bearer token. CSV with event type, counter, time, durations and branch. 404 when no key is set. 10 requests per 15 minutes |
 | GET | `/admin/audit` | Append-only audit log (last 200) |
 
 ## Accounts & RBAC

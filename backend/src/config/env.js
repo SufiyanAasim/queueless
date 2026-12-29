@@ -36,6 +36,9 @@ const envSchema = Joi.object({
   // Public GitHub repository whose retraining runs the admin page shows. Blank hides them.
   TRAINING_REPO: Joi.string().pattern(/^[\w.-]+\/[\w.-]+$/).allow('').default('SufiyanAasim/queueless'),
 
+  // Lets the weekly retraining on GitHub fetch its data. Without it that address is closed.
+  TRAINING_KEY: Joi.string().trim().min(32).allow('').optional(),
+
   // Email (optional - if omitted, token emails are silently skipped)
   SMTP_HOST: Joi.string().optional(),
   SMTP_PORT: Joi.number().integer().default(587),
@@ -104,7 +107,7 @@ module.exports = {
     },
   },
 
-  training: { repo: env.TRAINING_REPO },
+  training: { repo: env.TRAINING_REPO, key: env.TRAINING_KEY || null },
 
   email: {
     host: env.SMTP_HOST || null,

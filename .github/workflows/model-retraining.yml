@@ -1,13 +1,14 @@
 name: Model Retraining
 
 # ----------------------------------------------------------------------------
-# Trains the prediction model on the real visits in MongoDB once a week. If the
+# Trains the prediction model on the real visits once a week. If the
 # new model beats the live one on the newest visits, a pull request is opened
 # with it. Merging that pull request deploys the model with the backend, and
 # reverting it brings the old model back.
 #
-# Needs the repository secret ANALYTICS_MONGO_URI (a read-only database user).
-# Without it the job ends early and changes nothing. Setup: docs/Deployment.md.
+# Needs the repository secret TRAINING_KEY (the same value as on Render) and the
+# repository variable BACKEND_URL. The backend hands out the events, so GitHub has
+# no access to the database. Without them the job ends early and changes nothing. Setup: docs/Deployment.md.
 #
 # This repository is public. The events stay on the runner and are never
 # uploaded; only the model and its scores leave the job.
@@ -37,15 +38,16 @@ jobs:
     outputs:
       outcome: ${{ steps.compare.outputs.outcome }}
     steps:
-      - name: Look for the database secret
+      - name: Look for the key and the address
         id: setup
         env:
-          MONGO_URI: ${{ secrets.ANALYTICS_MONGO_URI }}
+          TRAINING_KEY: ${{ secrets.TRAINING_KEY }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
         run: |
-          if [ -n "$MONGO_URI" ]; then
+          if [ -n "$TRAINING_KEY" ] && [ -n "$BACKEND_URL" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::ANALYTICS_MONGO_URI is not set, so nothing was trained. See docs/Deployment.md."
+            echo "::notice::TRAINING_KEY or BACKEND_URL is not set, so nothing was trained. See docs/Deployment.md."
           fi
 
       - uses: actions/checkout@v7
@@ -62,17 +64,15 @@ jobs:
         if: steps.setup.outputs.ready
         working-directory: analytics
         run: |
-          grep -E '^(pandas|numpy|scikit-learn|pymongo)[<>=]' requirements.txt > "$RUNNER_TEMP/training.txt"
+          grep -E '^(pandas|numpy|scikit-learn)[<>=]' requirements.txt > "$RUNNER_TEMP/training.txt"
           pip install -r "$RUNNER_TEMP/training.txt"
 
       - name: Fetch the events
         if: steps.setup.outputs.ready
         working-directory: analytics
         env:
-          MONGO_URI: ${{ secrets.ANALYTICS_MONGO_URI }}
-          MONGO_DB: ${{ vars.MONGO_DB }}
-          MONGO_COLLECTION: ${{ vars.MONGO_COLLECTION }}
-          MONGO_TOKENS_COLLECTION: ${{ vars.MONGO_TOKENS_COLLECTION }}
+          TRAINING_KEY: ${{ secrets.TRAINING_KEY }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
         run: python data_collection/training_export.py --out "$RUNNER_TEMP/events.csv"
 
       - name: Train and compare with the live model

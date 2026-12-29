@@ -84,6 +84,14 @@ function buildApp() {
   });
   app.use(['/api/v1/appointments', '/api/v1/feedback'], publicFormLimiter);
 
+  app.use('/api/v1/training', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests from this address. Please retry in 15 minutes.' },
+  }));
+
   app.get('/', (req, res) => {
     res.json({
       message: 'Welcome to the QueueLess API server.',

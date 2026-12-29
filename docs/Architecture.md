@@ -115,8 +115,9 @@ The shipped copy is trained on simulated visits and says so in its `source`.
 
 `analytics/models/retrain.py` decides whether a new model may replace the live
 one. Both guess the newest visits, which neither has seen, and the new one has
-to be at least 1% closer. A weekly workflow runs it on the events in MongoDB and
-proposes the winner as a pull request ([setup](Deployment.md#weekly-retraining)).
+to be at least 1% closer. A weekly workflow gets the events from the backend, so
+that only the backend needs the database, and proposes the winner as a pull
+request ([setup](Deployment.md#weekly-retraining)).
 
 The admin's **Model training** page reads three places, all read-only
 (`backend/src/services/training.service.js`): the model file, MongoDB, and

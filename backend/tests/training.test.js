@@ -6,6 +6,8 @@ const path = require('path');
 const request = require('supertest');
 const config = require('../src/config/env');
 const rules = require('../src/services/training.service');
+// Taken here: the tests below replace the module for a while.
+const analytics = require('../src/services/analytics.service');
 
 const repo = (file) => fs.readFileSync(path.join(__dirname, '../..', file), 'utf8').replace(/\r/g, '');
 const workflow = repo('.github/workflows/model-retraining.yml');
@@ -57,7 +59,8 @@ describe('the numbers and names it shares with the pipeline', () => {
     expect(number(retrain, 'MIN_VISITS')).toBe(rules.RULES.visits);
     expect(number(retrain, 'MIN_DAYS')).toBe(rules.RULES.days);
     expect(number(retrain, 'MIN_TEST_VISITS')).toBe(rules.RULES.newVisits);
-    expect(number(repo('analytics/data_collection/training_export.py'), 'DEFAULT_DAYS')).toBe(rules.RULES.windowDays);
+    const columns = repo('analytics/data_collection/training_export.py').match(/^COLUMNS = (\[.+\])$/m)[1];
+    expect(JSON.parse(columns)).toEqual(rules.EXPORT_COLUMNS);
     expect(repo('analytics/models/train_predictor.py')).toContain('MAX_VISIT_SECONDS = 2 * 60 * 60');
   });
 
@@ -150,4 +153,71 @@ test('only admins can read it', async () => {
   const { token } = (await request(app).post('/api/v1/auth/login').send({ username: 'admin', password: 'testpassword123' })).body;
   const res = await request(app).get('/api/v1/admin/training').set({ Authorization: `Bearer ${token}` }).expect(200);
   expect(res.body.model.counters.length).toBeGreaterThan(0);
+});
+
+describe('the export for the weekly workflow', () => {
+  const KEY = 'k'.repeat(40);
+  const served = (id, extra) => ({ event_type: 'token_served', token_id: id, service: 'loan', timestamp: 1, service_duration_seconds: 60, ...extra });
+  let asked;
+  const app = (db) => {
+    jest.spyOn(analytics, 'getMongoDb').mockImplementation(async () => { if (db instanceof Error) throw db; return db; });
+    return require('../src/app')();
+  };
+  const data = {
+    collection: (name) => ({ find: (query, options) => {
+      asked[name] = { query, options };
+      return { toArray: async () => (name === 'tokens' ? [{ _id: 'timed' }] : [
+        served('a', { staff_username: 'sana', patientName: 'Umar', email: 'u@x.pk' }), served('timed'), { ...served('timed'), event_type: 'token_issued' },
+        served('b', { service: 'a,b', branch: 'karachi' }),
+      ]) };
+    } }),
+  };
+  const get = (db, key = KEY) => {
+    const call = request(app(db)).get('/api/v1/training/events');
+    return key ? call.set({ Authorization: `Bearer ${key}` }) : call;
+  };
+  beforeEach(() => { asked = {}; config.training.key = KEY; config.analytics.mongo.uri = 'mongodb://test'; });
+  afterEach(() => { config.training.key = null; jest.restoreAllMocks(); });
+
+  test('gives times and counters, and nothing about people', async () => {
+    const res = await get(data).expect(200).expect('Content-Type', /csv/).expect('X-Left-Out', '1').expect('Cache-Control', 'no-store');
+    expect(res.text.split('\n')).toEqual([
+      'event_type,service,timestamp,wait_duration_seconds,service_duration_seconds,branch',
+      'token_served,loan,1,,60,', 'token_issued,loan,1,,60,', 'token_served,"a,b",1,,60,karachi', '',
+    ]);
+    expect(Object.keys(asked.queue_events.options.projection).sort()).toEqual(['_id', 'token_id', ...rules.EXPORT_COLUMNS].sort());
+    expect(asked.tokens.options.projection).toEqual({ _id: 1 });
+  });
+
+  test('needs its own key: no key, a wrong one or an admin session is refused', async () => {
+    const { token } = (await request(app(data)).post('/api/v1/auth/login').send({ username: 'admin', password: 'testpassword123' })).body;
+    expect(token).toBeTruthy();
+    for (const key of [null, 'x', `${KEY}x`, token]) await get(data, key).expect(401);
+    expect(asked).toEqual({});
+  });
+
+  test('the key opens nothing else', async () => {
+    await request(app(data)).get('/api/v1/admin/training').set({ Authorization: `Bearer ${KEY}` }).expect(401);
+    await request(app(data)).get('/api/v1/admin/analytics/export').set({ Authorization: `Bearer ${KEY}` }).expect(401);
+  });
+
+  test('is closed without a key or without a database', async () => {
+    config.training.key = null;
+    await get(data, '').expect(404);
+    config.training.key = KEY;
+    config.analytics.mongo.uri = undefined;
+    await get(data).expect(404);
+  });
+
+  test('a database that is down does not show its address', async () => {
+    const res = await get(new Error('connect to private-host as user:hunter2')).expect(503);
+    expect(res.text).not.toMatch(/private-host|hunter2/);
+  });
+
+  test('guessing is slowed down', async () => {
+    const server = app(data);
+    const tries = [];
+    for (let i = 0; i < 11; i++) tries.push((await request(server).get('/api/v1/training/events').set({ Authorization: 'Bearer no' })).status);
+    expect(tries).toEqual([...Array(10).fill(401), 429]);
+  });
 });

@@ -3,6 +3,9 @@
  * cluster, how close the visits are to a retraining, and the last runs of the
  * weekly workflow on GitHub.
  *
+ * It also hands the weekly workflow its data, so that GitHub needs no access to
+ * the database.
+ *
  * Read only. Each part answers for itself, so one that is down does not hide
  * the others, and no error text reaches the page: the driver's names servers.
  */
@@ -10,8 +13,8 @@ const config = require('../config/env');
 const analytics = require('./analytics.service');
 const { loadModel } = require('./prediction.service');
 
-// The rules of analytics/models/retrain.py and training_export.py. A test
-// compares them, so change both together.
+// The rules of analytics/models/retrain.py. A test compares them, so change both
+// together. The window is only set here.
 const RULES = { visits: 100, days: 5, newVisits: 30, windowDays: 180, maxVisitSeconds: 2 * 60 * 60 };
 const WORKFLOW = 'model-retraining.yml';
 const SCHEDULE = { weekday: 0, hour: 22, minute: 17 }; // UTC, as in the workflow
@@ -26,6 +29,10 @@ const STAGES = [
 ];
 
 const DAY_MS = 86_400_000;
+
+// All that leaves the database for training. No names, notes, staff or ticket ids.
+const EXPORT_COLUMNS = ['event_type', 'service', 'timestamp', 'wait_duration_seconds', 'service_duration_seconds', 'branch'];
+const EXPORT_EVENTS = ['token_issued', 'token_called', 'token_served'];
 
 /** Keeps an answer for a while, and shares one request between callers. */
 function cached(ttlMs, load) {
@@ -108,6 +115,26 @@ async function readVisits(model) {
     needs: { visits: RULES.visits, days: RULES.days, newVisits: RULES.newVisits },
     windowDays: RULES.windowDays,
   };
+}
+
+/**
+ * Recent events of every branch as CSV. Visits that auto mode ended are left
+ * out: they end on a timer, so their length says nothing about the work.
+ */
+async function exportTrainingEvents() {
+  const db = await analytics.getMongoDb();
+  const { collection, tokensCollection } = config.analytics.mongo;
+  const [events, byTimer] = await Promise.all([
+    db.collection(collection).find(
+      { event_type: { $in: EXPORT_EVENTS }, timestamp: { $gte: Date.now() - RULES.windowDays * DAY_MS } },
+      { projection: { _id: 0, token_id: 1, ...Object.fromEntries(EXPORT_COLUMNS.map(c => [c, 1])) } },
+    ).toArray(),
+    db.collection(tokensCollection).find({ autoCalled: true }, { projection: { _id: 1 } }).toArray(),
+  ]);
+  const auto = new Set(byTimer.map(t => t._id));
+  const kept = events.filter(e => !(e.event_type === 'token_served' && auto.has(e.token_id)));
+  const rows = kept.map(e => EXPORT_COLUMNS.map(c => analytics.csvEscape(e[c])).join(','));
+  return { csv: `${[EXPORT_COLUMNS.join(','), ...rows].join('\n')}\n`, leftOut: events.length - kept.length };
 }
 
 /** Any failure reads as "down". The reason goes to the server's log only. */
@@ -206,4 +233,4 @@ async function getTrainingStatus() {
   };
 }
 
-module.exports = { getTrainingStatus, nextRun, RULES, STAGES, SCHEDULE, WORKFLOW, BRANCH_PREFIX };
+module.exports = { getTrainingStatus, exportTrainingEvents, EXPORT_COLUMNS, nextRun, RULES, STAGES, SCHEDULE, WORKFLOW, BRANCH_PREFIX };

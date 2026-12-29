@@ -6,9 +6,11 @@ Run:
 """
 import random
 import sys
+import threading
 import time
 import unittest
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -118,21 +120,70 @@ class Branches(unittest.TestCase):
 
 
 class Export(unittest.TestCase):
-    def test_auto_visits_and_private_fields_are_left_out(self):
-        rows = [{"event_type": kind, "token_id": t, "service": "loan", "timestamp": 1,
-                 "wait_duration_seconds": None, "service_duration_seconds": 20}
-                for t in ("by-hand", "by-timer") for kind in ("token_issued", "token_served")]
-        log, tokens, client = mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
-        log.find.return_value.sort.return_value = rows
-        tokens.find.return_value = [{"_id": "by-timer"}]
-        client.__getitem__.return_value.__getitem__.return_value = tokens
-        with mock.patch.object(training_export, "_get_collection", return_value=(client, log)):
-            df, left_out = training_export.fetch_training_events("uri")
-        self.assertEqual(left_out, 1)
-        self.assertEqual(df["event_type"].tolist(), ["token_issued", "token_served", "token_issued"])
-        self.assertEqual(list(df.columns), training_export.COLUMNS)
-        self.assertNotIn("staff_username", log.find.call_args.args[1])
-        client.close.assert_called_once()
+    """Against a real local server, because the headers and retries are the point."""
+
+    HEAD = ",".join(training_export.COLUMNS)
+
+    def serve(self, *answers):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                status, headers, body = answers[min(len(seen), len(answers)) - 1]
+                self.send_response(status)
+                for name, value in {"Content-Length": len(body), **headers}.items():
+                    self.send_header(name, str(value))
+                self.end_headers()
+                self.wfile.write(body.encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}", seen
+
+    def setUp(self):
+        patch = mock.patch.object(training_export, "PAUSE", 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def fetch(self, url):
+        return training_export.fetch_training_events(url, " secret\n")
+
+    def test_waits_for_a_sleeping_server_and_sorts_the_events(self):
+        rows = f"{self.HEAD}\ntoken_served,loan,20,,60,\ntoken_issued,loan,10,,,karachi\n"
+        url, seen = self.serve((503, {}, "waking"), (200, {"X-Left-Out": 3}, rows))
+        df, left_out = self.fetch(url + "/")
+        self.assertEqual((df["timestamp"].tolist(), left_out), ([10, 20], 3))
+        self.assertEqual(seen, [("/api/v1/training/events", "Bearer secret")] * 2)
+
+    def test_an_answer_that_was_cut_off_is_not_used(self):
+        full = f"{self.HEAD}\ntoken_served,loan,20,,60,\n"
+        url, seen = self.serve((200, {"Content-Length": len(full) + 50}, full), (200, {}, full))
+        self.assertEqual(len(self.fetch(url)[0]), 1)
+        self.assertEqual(len(seen), 2)
+
+    def test_a_wrong_key_is_not_tried_again(self):
+        url, seen = self.serve((401, {}, "{}"))
+        with self.assertRaisesRegex(training_export.ExportError, "refused the key"):
+            self.fetch(url)
+        self.assertEqual(len(seen), 1)
+
+    def test_the_key_does_not_follow_a_redirect(self):
+        other, stolen = self.serve((200, {}, self.HEAD))
+        url, _ = self.serve((302, {"Location": other}, ""))
+        with self.assertRaises(training_export.ExportError):
+            self.fetch(url)
+        self.assertEqual(stolen, [])
+
+    def test_the_key_only_travels_encrypted(self):
+        for url in ("http://example.com", "example.com", ""):
+            with self.assertRaisesRegex(training_export.ExportError, "https"):
+                self.fetch(url)
 
 
 if __name__ == "__main__":

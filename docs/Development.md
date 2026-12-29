@@ -9,7 +9,7 @@ moving them would break both pipelines. Mapping to the conventional layout:
 | Conventional | QueueLess equivalent |
 |--------------|----------------------|
 | `src/` | `frontend/src/`, `backend/src/`, `analytics/` |
-| `tests/` | `backend/tests/` (Jest + Supertest, 198 tests) and `analytics/tests/` (unittest, 13 tests) |
+| `tests/` | `backend/tests/` (Jest + Supertest, 204 tests) and `analytics/tests/` (unittest, 17 tests) |
 | `scripts/` | `scripts/` (module-branch publisher) |
 | `config/` | `backend/src/config/`, `render.yaml`, `firebase/firebase.json` |
 | `docs/` | `docs/` |

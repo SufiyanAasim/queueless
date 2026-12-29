@@ -24,7 +24,7 @@ const RUN = {
   dry_run: ['Better model found', 'success', 'This was a dry run, so nothing was proposed.'],
   running: ['Running now', 'warn', 'The result appears here in a few minutes.'],
   failed: ['Failed', 'accent', 'Open the run on GitHub to see why.'],
-  no_secret: ['Needs the secret', 'warn', 'Add ANALYTICS_MONGO_URI to the repository secrets on GitHub.'],
+  no_secret: ['Not set up', 'warn', 'Add the TRAINING_KEY secret and the BACKEND_URL variable to the repository on GitHub.'],
   never: ['Not run yet', 'warn', 'Start the first run on GitHub, or wait for the next one.'],
   missing: ['Not set up', 'warn', 'The repository has no retraining workflow yet.'],
   down: ['No answer', 'warn', 'GitHub did not answer. This page asks again in a few minutes.'],

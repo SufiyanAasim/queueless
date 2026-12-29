@@ -46,6 +46,8 @@ services:
         sync: false
       - key: MONGO_URI
         sync: false
+      - key: TRAINING_KEY
+        sync: false
       - key: CORS_ORIGIN
         sync: false
       - key: FRONTEND_URL
