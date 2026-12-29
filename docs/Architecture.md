@@ -91,6 +91,11 @@ loads it (mtime-cached, with a copy shipped in `backend/models/`) and blends it
 with the last 28 days of live visits, which count for more as they build up.
 The shipped copy is trained on simulated visits and says so in its `source`.
 
+`analytics/models/retrain.py` decides whether a new model may replace the live
+one. Both guess the newest visits, which neither has seen, and the new one has
+to be at least 1% closer. A weekly workflow runs it on the events in MongoDB and
+proposes the winner as a pull request ([setup](Deployment.md#weekly-retraining)).
+
 ## Free-tier constraints (deliberate)
 
 - Firebase **Spark** plan: no Cloud Storage → shared files live in RTDB,
