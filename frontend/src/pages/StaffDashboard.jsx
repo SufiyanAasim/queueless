@@ -33,7 +33,7 @@ export default function StaffDashboard() {
   useEffect(() => {
     if (!signedIn) return;
     apiStaffProfile()
-      .then(p => updateStaff({ service: p.service, desk: p.desk, displayName: p.displayName }))
+      .then(p => updateStaff({ service: p.service, branch: p.branch, desk: p.desk, displayName: p.displayName }))
       .catch(e => { if (e.response?.status === 404) setError('This account is no longer active. Ask an admin for access.'); });
   }, [signedIn, updateStaff]);
 

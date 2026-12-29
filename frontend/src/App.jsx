@@ -14,6 +14,7 @@ import AdminFeedback from './pages/AdminFeedback.jsx';
 import AdminStaff from './pages/AdminStaff.jsx';
 import AdminManage from './pages/AdminManage.jsx';
 import AdminQueues from './pages/AdminQueues.jsx';
+import AdminBranches from './pages/AdminBranches.jsx';
 import AdminQueueNew from './pages/AdminQueueNew.jsx';
 import AdminQueueEdit from './pages/AdminQueueEdit.jsx';
 import AdminAudit from './pages/AdminAudit.jsx';
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="queues"           element={<AdminQueues />} />
             <Route path="queues/new"       element={<AdminQueueNew />} />
             <Route path="queues/:id"       element={<AdminQueueEdit />} />
+            <Route path="branches"         element={<AdminBranches />} />
             <Route path="manage"           element={<AdminManage />} />
             <Route path="audit"            element={<AdminAudit />} />
             <Route path="appointments"     element={<AdminAppointments />} />

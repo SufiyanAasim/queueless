@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from data_collection.mongo_writer import _get_collection  # noqa: E402
 
-COLUMNS = ["event_type", "service", "timestamp", "wait_duration_seconds", "service_duration_seconds"]
+COLUMNS = ["event_type", "service", "timestamp", "wait_duration_seconds", "service_duration_seconds", "branch"]
 EVENT_TYPES = ["token_issued", "token_called", "token_served"]
 DEFAULT_DAYS = 180
 

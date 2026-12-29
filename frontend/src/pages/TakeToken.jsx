@@ -6,7 +6,7 @@ import { refreshAppConfig, useAppConfig, useAppConfigReady } from '../hooks/useA
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { useNow } from '../components/LiveTimer.jsx';
-import { serviceWaits } from '../utils/tokens.js';
+import { serviceWaits, tokenCode } from '../utils/tokens.js';
 import HolidayNotice from '../components/HolidayNotice.jsx';
 import QuestionFields, { allAnswered, answersFor } from '../components/QuestionFields.jsx';
 import ServicePicker from '../components/ServicePicker.jsx';
@@ -50,7 +50,7 @@ export default function TakeToken() {
     setError(null);
     try {
       const token = await apiTakeToken(selected.id, email.trim() || null, priority || emergency ? 'priority' : 'normal', groupSize, name, answersFor(selected.questions, answers));
-      try { localStorage.setItem('queueless.myToken', JSON.stringify(token)); } catch { /* storage blocked */ }
+      try { localStorage.setItem('queueless.myToken', JSON.stringify({ ...token, code: tokenCode(token, cfg.industry), serviceLabel: selected.title })); } catch { /* storage blocked */ }
       navigate(`/token/${token.id}`);
     } catch (err) {
       // The questions changed while this page was open.

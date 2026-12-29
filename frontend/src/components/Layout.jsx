@@ -10,8 +10,12 @@ import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { useSessionExpiry } from '../hooks/useSessionExpiry.js';
 import { setFlash } from '../utils/flash.js';
 import { ROLE_NAME } from '../utils/roles.js';
+import { apiAdminProfile } from '../services/api.js';
+import { branchesFor, branchOfPath, currentBranch, hasChosenBranch, switchBranch } from '../utils/branch.js';
 import AssistantDock from './AssistantDock.jsx';
 import Backdrop from './Backdrop.jsx';
+import BranchPicker from './BranchPicker.jsx';
+import BranchSelect from './BranchSelect.jsx';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import LanguageButton from './LanguageButton.jsx';
 import MessagingDeck from './MessagingDeck.jsx';
@@ -35,6 +39,7 @@ const ADMIN_NAV = [
     ['/assistant', 'Assistant', 'help'],
   ]],
   ['Organisation', [
+    ['/admin/branches', 'Branches', 'place'],
     ['/admin/staff', 'Staff', 'user'],
     ['/admin/manage', 'Admins', 'shield'],
     ['/files', 'Files', 'folder'],
@@ -58,6 +63,9 @@ const SHARED_PORTAL = ['/assistant', '/files', '/notifications'];
 const SIGN_IN = ['/admin/login', '/staff/login'];
 // Pages inside the customer frame that are not translated.
 const ENGLISH_ONLY = /^\/(credits|share|admin|staff)/;
+
+// Pages that make no sense before a branch is known.
+const NEEDS_BRANCH = ['/', '/take', '/book', '/display', '/self-service'];
 
 /** Which frame a page gets: 'bare', 'admin', 'staff' or 'public'. */
 function shellFor(pathname, user, staff) {
@@ -172,7 +180,7 @@ function PublicFooter({ docked, portal, credits, t }) {
 }
 
 export default function Layout({ children }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { staff, logout: staffLogout } = useStaff();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -186,10 +194,25 @@ export default function Layout({ children }) {
   useEffect(() => { setMenuOpen(false); }, [pathname]);
 
   const shell = shellFor(pathname, user, staff);
+  const severalBranches = cfg.branches?.length > 1;
+
+  // A ticket belongs to one branch, and staff always work in their own.
+  const wanted = shell === 'staff' ? staff.branch : branchOfPath(pathname);
+  const elsewhere = Boolean(wanted) && wanted !== currentBranch();
+  useEffect(() => { if (elsewhere) switchBranch(wanted, window.location.pathname); }, [elsewhere, wanted]);
+
+  // An owner may have changed which branches this admin can use.
+  const asAdmin = shell === 'admin';
+  useEffect(() => {
+    if (asAdmin && severalBranches) apiAdminProfile().then(p => updateUser({ branches: p.branches })).catch(() => {});
+  }, [asAdmin, severalBranches, updateUser]);
+
   const english = ENGLISH_ONLY.test(pathname);
-  const page = <ErrorBoundary key={pathname}>{children}</ErrorBoundary>;
+  const askBranch = severalBranches && !hasChosenBranch && NEEDS_BRANCH.includes(pathname);
+  const page = <ErrorBoundary key={pathname}>{askBranch ? <BranchPicker branches={cfg.branches} /> : children}</ErrorBoundary>;
   const content = english ? <EnglishOnly>{page}</EnglishOnly> : page;
-  if (shell === 'bare') return <><Backdrop />{content}</>;
+  if (elsewhere) return <Backdrop />;
+  if (shell === 'bare') return <><Backdrop />{askBranch ? <main lang={lang} dir={dir} className="gutter py-10">{content}</main> : content}</>;
 
   const signOut = (area) => {
     setFlash('signed-out');
@@ -214,15 +237,17 @@ export default function Layout({ children }) {
     );
     const org = (
       <div className="text-[13px] text-graphite mt-1.5 leading-snug">
-        {cfg.orgName !== 'QueueLess' ? cfg.orgName : 'Set your organisation name'}{cfg.location && `, ${cfg.location}`}
+        {cfg.orgName !== 'QueueLess' ? cfg.orgName : 'Set your organisation name'}{!severalBranches && cfg.location && `, ${cfg.location}`}
       </div>
     );
+    const branchSelect = <BranchSelect branches={branchesFor(user, cfg)} label="Branch" className="!min-h-[36px] !py-1 !text-sm mb-3" />;
     return (
       <div className="min-h-screen lg:flex lg:gap-4 p-3 sm:p-4">
         <Backdrop />
         {wide ? (
           <nav aria-label="Admin" className="panel sticky top-4 w-[216px] shrink-0 h-[calc(100vh-2rem)] flex flex-col p-3 print:hidden">
             <Link to="/admin" className="block px-3 pt-2 pb-4"><Wordmark />{org}</Link>
+            {branchSelect}
             <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide space-y-4"><AdminNav /></div>
             <div className="border-t border-rule mt-3 pt-2">{account}</div>
           </nav>
@@ -235,6 +260,7 @@ export default function Layout({ children }) {
             {menuOpen && (
               <div className="mt-3 -ml-2 pb-1 max-h-[calc(100vh-6rem)] overflow-y-auto">
                 <div className="px-3 pb-3">{org}</div>
+                {branchSelect}
                 <nav aria-label="Admin" className="grid sm:grid-cols-3 gap-4"><AdminNav /></nav>
                 <div className="border-t border-rule mt-3 pt-2">{account}</div>
               </div>

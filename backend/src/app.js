@@ -7,6 +7,7 @@ const { version } = require('../package.json');
 
 const config = require('./config/env');
 const routes = require('./routes');
+const { branchFromHeader } = require('./middleware/branch');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { redactUrl } = require('./utils/redact');
 
@@ -91,7 +92,7 @@ function buildApp() {
     });
   });
 
-  app.use('/api/v1', routes);
+  app.use('/api/v1', branchFromHeader, routes);
 
   app.use(notFound);
   app.use(errorHandler);

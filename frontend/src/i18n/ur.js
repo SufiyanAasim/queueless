@@ -291,4 +291,9 @@ export default {
   Reservation: 'پہلے سے بک', 'Booked / reserved seating': 'پہلے سے بک کی ہوئی نشست',
   Takeaway: 'ساتھ لے جائیں', 'Order pickup, no seating needed': 'آرڈر لینا، بیٹھنے کی ضرورت نہیں',
   'Bar / Lounge': 'مشروبات / لاؤنج', 'Bar seating & drinks': 'لاؤنج میں نشست اور مشروبات',
+  // Branches
+  'Which branch are you visiting?': 'آپ کس برانچ میں آ رہے ہیں؟',
+  'Each branch has its own queue. You can change this at any time.': 'ہر برانچ کی اپنی قطار ہے۔ آپ اسے کسی بھی وقت بدل سکتے ہیں۔',
+  'Branch': 'برانچ',
+  'This branch is closed.': 'یہ برانچ بند ہے۔',
 };

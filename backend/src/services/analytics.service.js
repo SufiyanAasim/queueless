@@ -4,6 +4,7 @@ const path = require('path');
 const config = require('../config/env');
 const { localDate, localHour } = require('../utils/localTime');
 const { refs } = require('../config/firebase');
+const { MAIN, currentBranch, perBranch } = require('../config/branch');
 
 let mongoClient = null;
 let mongoCollection = null;
@@ -23,18 +24,23 @@ const CSV_COLUMNS = [
   'service_duration_seconds',
   'staff_username',   // the counter / operator that served the token
   'org_name',         // organisation name for traceability
+  'branch',           // empty in events from before there were branches
 ];
 
 // Cache the org name (from RTDB config) so each event write doesn't re-read it.
-let _orgNameCache = { name: 'QueueLess', ts: 0 };
+const orgNames = perBranch(() => ({ name: 'QueueLess', ts: 0 }));
 async function getOrgName() {
-  if (Date.now() - _orgNameCache.ts < 60_000) return _orgNameCache.name;
+  const kept = orgNames();
+  if (Date.now() - kept.ts < 60_000) return kept.name;
   try {
     const snap = await refs.appConfig().once('value');
-    _orgNameCache = { name: (snap.val() && snap.val().orgName) || 'QueueLess', ts: Date.now() };
+    Object.assign(kept, { name: snap.val()?.orgName || 'QueueLess', ts: Date.now() });
   } catch { /* keep previous value */ }
-  return _orgNameCache.name;
+  return kept.name;
 }
+
+/** This branch's events in MongoDB. Older ones have no branch and belong to the first. */
+const ofThisBranch = () => ({ branch: currentBranch() === MAIN ? { $in: [MAIN, null] } : currentBranch() });
 
 function csvEscape(value) {
   if (value === null || value === undefined) return '';
@@ -121,13 +127,14 @@ async function appendMongo(event) {
  */
 async function upsertTokenRecord(token) {
   if (!config.analytics.mongo.uri || !token || !token.id) return;
+  const branch = currentBranch();
   try {
     const col = await getMongoTokensCollection();
     // What customers answered is theirs, and goes when the queue is cleared.
     const { id, answers, ...rest } = token;
     await col.updateOne(
       { _id: id },
-      { $set: { ...rest, id, updatedAt: Date.now() } },
+      { $set: { ...rest, id, branch, updatedAt: Date.now() } },
       { upsert: true }
     );
   } catch (err) {
@@ -148,6 +155,7 @@ async function logEvent(event) {
     service_duration_seconds: event.service_duration_seconds ?? null,
     staff_username: event.staff_username || null,
     org_name: await getOrgName(),
+    branch: currentBranch(),
   };
 
   const writes = [];
@@ -159,24 +167,32 @@ async function logEvent(event) {
   await Promise.allSettled(writes);
 }
 
-/** Full event history from MongoDB in the same column order as the CSV sink. */
+/** This branch's event history from MongoDB, in the same column order as the CSV sink. */
 async function exportEventsCsv() {
   const col = await getMongoCollection();
-  const events = await col.find({}).sort({ timestamp: 1 }).toArray();
+  const events = await col.find(ofThisBranch()).sort({ timestamp: 1 }).toArray();
   const rows = events.map(ev => CSV_COLUMNS.map(c => csvEscape(ev[c])).join(','));
   return [CSV_COLUMNS.join(','), ...rows].join('\n') + '\n';
 }
 
-const CSV_CACHE = {
-  data: null,
-  timestamp: 0,
-  TTL_MS: 30 * 1000,
-};
+/** The branch of a line in the local file: always the last column. */
+const branchOfLine = (line) => line.slice(line.lastIndexOf(',') + 1).trim() || MAIN;
+
+/** The same from the local file, or null when nothing has been written yet. */
+async function readEventsFile() {
+  const filepath = path.resolve(__dirname, '..', '..', config.analytics.csvPath);
+  const content = await fsp.readFile(filepath, 'utf8').catch(() => null);
+  if (content === null) return null;
+  const [header, ...lines] = content.trim().split('\n');
+  return [header, ...lines.filter(l => branchOfLine(l) === currentBranch())].join('\n') + '\n';
+}
+
+const STATS_TTL_MS = 30 * 1000;
+const statsCache = perBranch(() => ({ data: null, timestamp: 0 }));
 
 async function getTrafficStats() {
-  if (CSV_CACHE.data && Date.now() - CSV_CACHE.timestamp < CSV_CACHE.TTL_MS) {
-    return CSV_CACHE.data;
-  }
+  const cache = statsCache();
+  if (cache.data && Date.now() - cache.timestamp < STATS_TTL_MS) return cache.data;
 
   try {
     // Wait times come from the event log, recent weeks only. Averaging over all
@@ -188,7 +204,7 @@ async function getTrafficStats() {
     if (config.analytics.sink === 'mongo') {
       const col = await getMongoCollection();
       const callEvents = await col
-        .find({ event_type: 'token_called', timestamp: { $gte: since } }, { projection: { wait_duration_seconds: 1 } })
+        .find({ event_type: 'token_called', timestamp: { $gte: since }, ...ofThisBranch() }, { projection: { wait_duration_seconds: 1 } })
         .toArray();
       callEvents.forEach(ev => addWait(ev.wait_duration_seconds));
     } else {
@@ -201,7 +217,7 @@ async function getTrafficStats() {
         const colIdx = {};
         headerCols.forEach((c, i) => { colIdx[c] = i; });
         const dataLines = lines.slice(1);
-        dataLines.filter(l => l).forEach(line => {
+        dataLines.filter(l => l && branchOfLine(l) === currentBranch()).forEach(line => {
           const parts = line.split(',');
           const eventType = parts[colIdx['event_type']] || '';
           if (eventType === 'token_called') {
@@ -279,7 +295,7 @@ async function getTrafficStats() {
       .filter(h => arrivalsPerHour[h] > BUSY_HOUR_TOKENS)
       .sort((a, b) => a - b);
 
-    CSV_CACHE.data = {
+    cache.data = {
       peakHours,
       peakHoursByService,
       totalIssued,
@@ -298,8 +314,8 @@ async function getTrafficStats() {
       ),
       dailyTrend,
     };
-    CSV_CACHE.timestamp = Date.now();
-    return CSV_CACHE.data;
+    cache.timestamp = Date.now();
+    return cache.data;
   } catch (err) {
     console.error('[analytics] Failed to get traffic stats:', err.message);
     return {
@@ -391,6 +407,7 @@ async function getStaffMetrics() {
         $match: {
           event_type: { $in: ['token_called', 'token_served'] },
           staff_username: { $ne: null, $exists: true },
+          ...ofThisBranch(),
         },
       },
       {
@@ -442,4 +459,4 @@ async function close() {
   mongoTokensCollection = null;
 }
 
-module.exports = { logEvent, close, getMongoDb, exportEventsCsv, CSV_COLUMNS, getTrafficStats, busyHours, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };
+module.exports = { logEvent, close, getMongoDb, exportEventsCsv, readEventsFile, CSV_COLUMNS, getTrafficStats, busyHours, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };

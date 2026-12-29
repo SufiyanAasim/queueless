@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext.jsx';
 import { useQueueState } from '../hooks/useQueueState.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
+import { branchLink } from '../utils/branch.js';
 import { formatMinutes, latestCalled, serviceWaits, tokenCode } from '../utils/tokens.js';
 import { REASON_LABEL } from '../utils/availability.js';
 import BusyHours from '../components/BusyHours.jsx';
@@ -21,10 +22,11 @@ export default function Home() {
   const [qr, setQr] = useState(null);
   useNow(30_000);
 
+  const link = branchLink('/take', cfg);
   useEffect(() => {
     // Dark on white in both themes: some phone cameras cannot read an inverted code.
-    QRCode.toDataURL(`${window.location.origin}/take`, { width: 176, margin: 1 }).then(setQr).catch(() => {});
-  }, []);
+    QRCode.toDataURL(link, { width: 176, margin: 1 }).then(setQr).catch(() => {});
+  }, [link]);
 
   const known = Boolean(!loading && !error && state);
   const list = Object.values(tokens || {});

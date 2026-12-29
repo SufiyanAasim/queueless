@@ -58,7 +58,7 @@ async function login(username, password) {
   return {
     token,
     expiresIn: config.jwt.expiresIn,
-    user: { username, role: account.role || 'admin', displayName: account.displayName || username },
+    user: { username, role: account.role || 'admin', displayName: account.displayName || username, branches: account.role === ROLES.SUPERADMIN ? null : account.branches || null },
   };
 }
 
@@ -84,7 +84,7 @@ async function getAdminProfile(username) {
   const snap = await refs.admin(username).once('value');
   const a = snap.val();
   if (!a) throw Object.assign(new Error('Account not found.'), { statusCode: 404 });
-  return { username: a.username, displayName: a.displayName || a.username, role: a.role || 'admin', createdAt: a.createdAt };
+  return { username: a.username, displayName: a.displayName || a.username, role: a.role || 'admin', branches: a.role === ROLES.SUPERADMIN ? null : a.branches || null, createdAt: a.createdAt };
 }
 
 async function updateAdminProfile(username, { displayName }) {

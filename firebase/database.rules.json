@@ -30,6 +30,17 @@
       }
     },
 
+    "branches": {
+      "$branch": {
+        "queue": {
+          /* The same three public parts as above, for every branch after the first. */
+          "state": { ".read": true, ".write": false },
+          "board": { ".read": true, ".write": false },
+          "announcement": { ".read": true, ".write": false }
+        }
+      }
+    },
+
     "signals": {
       /* Timestamps only. Signed-in screens watch these to know when to ask the JWT API for new messages or notifications. */
       ".read": true,

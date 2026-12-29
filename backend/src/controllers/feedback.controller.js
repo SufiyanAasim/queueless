@@ -1,9 +1,10 @@
 const { refs } = require('../config/firebase');
+const { TOKEN_RE } = require('../config/branch');
 
 async function submitFeedback(req, res) {
   const { tokenId, rating, comment } = req.body;
 
-  if (typeof tokenId !== 'string' || !/^[0-9a-f-]{36}$/i.test(tokenId)) {
+  if (typeof tokenId !== 'string' || !TOKEN_RE.test(tokenId)) {
     return res.status(400).json({ error: 'A valid tokenId is required.' });
   }
   const r = Number(rating);

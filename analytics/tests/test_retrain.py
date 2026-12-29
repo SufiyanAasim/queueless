@@ -19,6 +19,7 @@ sys.path.insert(0, str(ANALYTICS))
 sys.path.insert(0, str(ANALYTICS / "models"))
 
 import retrain as rt  # noqa: E402
+from train_predictor import train_arrivals  # noqa: E402
 from data_collection import training_export  # noqa: E402
 from localtime import local_datetimes  # noqa: E402
 
@@ -105,6 +106,15 @@ class BrokenData(unittest.TestCase):
         df = events()
         df.loc[df.index[::2], "service_duration_seconds"] = None
         self.assertEqual(rt.retrain(df, live_model(120))["outcome"], "broken")
+
+
+class Branches(unittest.TestCase):
+    def test_two_branches_do_not_look_like_one_busy_one(self):
+        rows = [{"event_type": "token_issued", "date": day, "weekday": 1, "hour": 10, "branch": branch}
+                for day in ("d1", "d2") for branch in (None, "karachi") for _ in range(4)]
+        both = train_arrivals(pd.DataFrame(rows))
+        self.assertEqual(both["byHour"], {"10": 4.0})
+        self.assertEqual(both["days"], 4)
 
 
 class Export(unittest.TestCase):

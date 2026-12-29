@@ -8,6 +8,7 @@ const schedulerService = require('./services/scheduler.service');
 const autoModeService = require('./services/autoMode.service');
 const appointmentMergeService = require('./services/appointmentMerge.service');
 const { rebuildBoard } = require('./services/board.service');
+const { forEachBranch } = require('./services/branch.service');
 const { registerSubscribers } = require('./events');
 
 async function main() {
@@ -16,11 +17,11 @@ async function main() {
   registerSubscribers();
   await authService.bootstrapAdmin();
   await queueService.ensureInitialized();
-  await rebuildBoard();
+  await forEachBranch(rebuildBoard);
   expiryService.startExpirySweep();
   schedulerService.startScheduler();
   appointmentMergeService.startAppointmentMerge();
-  autoModeService.resumeAutoMode()
+  forEachBranch(autoModeService.resumeAutoMode)
     .catch(err => console.error('[autoMode] Could not resume after restart:', err.message));
   console.log('[boot] Firebase state initialized.');
 

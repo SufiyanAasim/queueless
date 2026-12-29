@@ -2,6 +2,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const { refs } = require('../config/firebase');
+const { MAIN, currentBranch, runInBranch } = require('../config/branch');
+const { BUILT_IN_SERVICES } = require('../config/services');
+const { assertOpen } = require('./branch.service');
 const { isSafeKey, parseUsername, parsePassword } = require('../utils/account');
 const { forgetSession, nowInSeconds } = require('./session.service');
 const { moveDesk, parseDesk } = require('./queue.service');
@@ -15,6 +18,15 @@ const signStaff = (account, expiresIn = config.jwt.expiresIn) => jwt.sign(
   config.jwt.secret,
   { expiresIn }
 );
+
+const branchOf = (account) => account.branch || MAIN;
+
+/** Someone who works in this branch. An admin of one branch may not touch another's staff. */
+async function findHere(username) {
+  const account = (await refs.staffMember(username).once('value')).val();
+  if (!account || branchOf(account) !== currentBranch()) throw Object.assign(new Error('Staff account not found.'), { statusCode: 404 });
+  return account;
+}
 
 async function createStaff({ username: rawUsername, password, service: rawService, displayName, pin: rawPin }) {
   const username = parseUsername(rawUsername);
@@ -45,6 +57,7 @@ async function createStaff({ username: rawUsername, password, service: rawServic
     pinHash,
     displayName: String(displayName || '').trim().slice(0, 50) || username,
     service,
+    branch: currentBranch(),
     role: 'staff',
     createdAt: Date.now(),
   };
@@ -71,7 +84,7 @@ async function loginByPin(rawPin) {
   const token = signStaff(account, '12h');
   return {
     token,
-    user: { username: account.username, role: 'staff', service: account.service, desk: account.desk || null, displayName: account.displayName },
+    user: { username: account.username, role: 'staff', service: account.service, branch: branchOf(account), desk: account.desk || null, displayName: account.displayName },
   };
 }
 
@@ -99,18 +112,19 @@ async function loginStaff(rawUsername, rawPassword) {
   return {
     token,
     expiresIn: config.jwt.expiresIn,
-    user: { username, role: 'staff', service: account.service, desk: account.desk || null, displayName: account.displayName },
+    user: { username, role: 'staff', service: account.service, branch: branchOf(account), desk: account.desk || null, displayName: account.displayName },
   };
 }
 
-async function listStaff() {
+/** This branch's staff, or everyone in the organisation. */
+async function listStaff({ everywhere = false } = {}) {
   const [staffSnap, presenceSnap] = await Promise.all([
     refs.staff().once('value'),
     refs.presence().once('value'),
   ]);
   const all = staffSnap.val() || {};
   const presence = presenceSnap.val() || {};
-  return Object.values(all).map(({ passwordHash, pinHash, sessionsValidFrom, ...rest }) => {
+  return Object.values(all).filter(a => everywhere || branchOf(a) === currentBranch()).map(({ passwordHash, pinHash, sessionsValidFrom, ...rest }) => {
     const seen = presence[rest.username];
     return {
       ...rest,
@@ -127,6 +141,7 @@ async function setPresence(username, service, online) {
 }
 
 async function deleteStaff(username) {
+  await findHere(username);
   await Promise.all([
     refs.staffMember(username).remove(),
     refs.presenceMember(username).remove(),
@@ -137,19 +152,35 @@ async function deleteStaff(username) {
 async function assignStaffToQueue(username, service) {
   const svc = String(service || '').trim();
   if (!svc) throw Object.assign(new Error('service is required.'), { statusCode: 400 });
-  const snap = await refs.staffMember(username).once('value');
-  if (!snap.exists()) throw Object.assign(new Error('Staff account not found.'), { statusCode: 404 });
+  await findHere(username);
   await refs.staffMember(username).update({ service: svc });
   forgetSession('staff', username);
   return { username, service: svc };
 }
 
+/**
+ * Sends someone to another branch. They keep their counter when the new branch
+ * has one like it, and start at its first counter otherwise.
+ */
+async function moveStaff(username, branch) {
+  await findHere(username);
+  await assertOpen(branch);
+  const service = await runInBranch(branch, async () => {
+    const [queues, cfg] = await Promise.all([refs.queues().once('value'), refs.appConfig().once('value')]);
+    const open = Object.values(queues.val() || {}).filter(q => !q.archived && q.enabled !== false).sort((a, b) => a.order - b.order).map(q => q.key);
+    const offered = open.length ? open : BUILT_IN_SERVICES[cfg.val()?.industry] || BUILT_IN_SERVICES.general;
+    const { service: now } = (await refs.staffMember(username).once('value')).val();
+    return offered.includes(now) ? now : offered[0];
+  });
+  await refs.staffMember(username).update({ branch, service, desk: null });
+  forgetSession('staff', username);
+  return { username, branch, service };
+}
+
 /** The desk this person sits at. Several desks can share one counter's line. */
 async function setStaffDesk(username, value) {
   const desk = parseDesk(value);
-  if (!(await refs.staffMember(username).once('value')).exists()) {
-    throw Object.assign(new Error('Staff account not found.'), { statusCode: 404 });
-  }
+  await findHere(username);
   await refs.staffMember(username).update({ desk });
   await moveDesk(username, desk);
   return { username, desk };
@@ -169,7 +200,7 @@ async function getStaffProfile(username) {
   const snap = await refs.staffMember(username).once('value');
   const a = snap.val();
   if (!a) throw Object.assign(new Error('Account not found.'), { statusCode: 404 });
-  return { username: a.username, displayName: a.displayName || a.username, service: a.service, desk: a.desk || null, role: 'staff', createdAt: a.createdAt };
+  return { username: a.username, displayName: a.displayName || a.username, service: a.service, branch: branchOf(a), desk: a.desk || null, role: 'staff', createdAt: a.createdAt };
 }
 
 async function updateStaffProfile(username, { displayName }) {
@@ -194,4 +225,4 @@ async function changeStaffPassword(username, currentPassword, newPassword) {
   return signStaff(account);
 }
 
-module.exports = { setPresence, createStaff, loginStaff, loginByPin, listStaff, deleteStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, setStaffDesk, getCurrentPost };
+module.exports = { setPresence, createStaff, loginStaff, loginByPin, listStaff, deleteStaff, moveStaff, getStaffProfile, updateStaffProfile, changeStaffPassword, assignStaffToQueue, setStaffDesk, getCurrentPost };

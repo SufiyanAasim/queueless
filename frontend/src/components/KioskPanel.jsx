@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { useAppConfig } from '../hooks/useAppConfig.js';
+import { branchLink } from '../utils/branch.js';
 import { Field } from './ui.jsx';
 
 export const PAPERS = [['80', 'Receipt paper, 80 mm'], ['58', 'Receipt paper, 58 mm'], ['off', 'No printer, show the number only']];
 
 /** Makes the link for a tablet at the entrance. The choice lives in the link, so each device can differ. */
 export default function KioskPanel() {
+  const cfg = useAppConfig();
   const [paper, setPaper] = useState('80');
   const [copied, setCopied] = useState(false);
-  const link = `${window.location.origin}/self-service?paper=${paper}`;
+  const link = branchLink(`/self-service?paper=${paper}`, cfg);
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the link can still be read */ }
   };

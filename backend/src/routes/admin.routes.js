@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { guardParams } = require('../utils/account');
 const asyncHandler = require('../utils/asyncHandler');
-const { requireAdmin, requireRole } = require('../middleware/auth');
+const { requireAdmin, requireRole, requireAllBranches } = require('../middleware/auth');
 const controller = require('../controllers/admin.controller');
 
 guardParams(router, 'id', 'tokenId', 'username');
@@ -37,6 +37,7 @@ router.get('/staff',                    asyncHandler(controller.listStaff));
 router.post('/staff',                   asyncHandler(controller.createStaff));
 router.delete('/staff/:username',       asyncHandler(controller.removeStaff));
 router.put('/staff/:username/service',  asyncHandler(controller.assignStaffQueue));
+router.put('/staff/:username/branch',   asyncHandler(controller.moveStaff));
 
 router.post('/queue/skip/:tokenId',          asyncHandler(controller.skipToken));
 router.post('/queue/finish/:tokenId',        asyncHandler(controller.finishToken));
@@ -68,8 +69,14 @@ router.put('/queues/:id/archive',       asyncHandler(controller.archiveQueue));
 router.delete('/queues/:id',            asyncHandler(controller.deleteQueue));
 
 router.get('/admins',                   asyncHandler(controller.listAdmins));
-router.post('/admins',                  requireRole('admin'),      asyncHandler(controller.createAdmin));
+router.post('/admins',                  requireRole('admin'),      requireAllBranches, asyncHandler(controller.createAdmin));
 router.put('/admins/:username/role',    requireRole('superadmin'), asyncHandler(controller.setAdminRole));
-router.delete('/admins/:username',      requireRole('admin'),      asyncHandler(controller.deleteAdmin));
+router.delete('/admins/:username',      requireRole('admin'),      requireAllBranches, asyncHandler(controller.deleteAdmin));
+router.put('/admins/:username/branches', requireRole('admin'),     requireAllBranches, asyncHandler(controller.setAdminBranches));
+
+router.get('/branches',                 asyncHandler(controller.listBranches));
+router.post('/branches',                requireRole('admin'), requireAllBranches, asyncHandler(controller.createBranch));
+router.put('/branches/:id',             requireRole('admin'), requireAllBranches, asyncHandler(controller.renameBranch));
+router.put('/branches/:id/archive',     requireRole('admin'), requireAllBranches, asyncHandler(controller.archiveBranch));
 
 module.exports = router;

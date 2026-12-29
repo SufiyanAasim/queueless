@@ -164,7 +164,7 @@ function TokenView({ id }) {
     setRequeueError(null);
     try {
       const { token: next } = await apiRequeueToken(id);
-      try { localStorage.setItem('queueless.myToken', JSON.stringify(next)); } catch { /* storage blocked */ }
+      try { localStorage.setItem('queueless.myToken', JSON.stringify({ ...next, code: tokenCode(next, cfg.industry), serviceLabel })); } catch { /* storage blocked */ }
       navigate(`/token/${next.id}`);
     } catch (e) {
       setRequeueError(t(apiError(e, 'This token is too old to put back in the queue.')));

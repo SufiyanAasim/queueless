@@ -8,19 +8,30 @@
  */
 const crypto = require('crypto');
 const { refs } = require('../config/firebase');
+const { currentBranch } = require('../config/branch');
+const { listBranches, mayUse } = require('./branch.service');
 
+/** Admins who may use the branch this happened in. */
 async function adminUsernames() {
   const snap = await refs.admins().once('value');
-  return Object.keys(snap.val() || {});
+  return Object.values(snap.val() || {}).filter(a => mayUse(a, currentBranch())).map(a => a.username);
 }
 
-async function createNotification({ recipients = [], type = 'system', title, body = null, link = null }) {
+/** News from a queue. With several branches, it says which one. */
+async function notifyAdmins({ body, ...news }) {
+  const branches = await listBranches();
+  const branch = currentBranch();
+  const name = branches.length > 1 ? branches.find(b => b.id === branch)?.name : null;
+  await createNotification({ ...news, recipients: await adminUsernames(), type: 'queue', body: name ? `${name}: ${body}` : body, branch });
+}
+
+async function createNotification({ recipients = [], type = 'system', title, body = null, link = null, branch = null }) {
   const unique = [...new Set(recipients.filter(Boolean))];
   const now = Date.now();
   await Promise.all(unique.map(async (username) => {
     const id = crypto.randomUUID();
     await refs.notification(username, id).set({
-      id, type, title, body, link, read: false, createdAt: now,
+      id, type, title, body, link, branch, read: false, createdAt: now,
     });
     await refs.notificationSignal().set({ updatedAt: now });
   }));
@@ -53,9 +64,7 @@ async function markAllRead(username) {
 // ---- Event handlers (registered in events/index.js) ----
 
 async function onTokenReferred(p) {
-  await createNotification({
-    recipients: await adminUsernames(),
-    type: 'queue',
+  await notifyAdmins({
     title: 'Token referred',
     body: `#${p.number} moved ${p.from} → ${p.to}`,
     link: '/admin',
@@ -63,9 +72,7 @@ async function onTokenReferred(p) {
 }
 
 async function onQueueCreated(p) {
-  await createNotification({
-    recipients: await adminUsernames(),
-    type: 'queue',
+  await notifyAdmins({
     title: 'Queue created',
     body: `“${p.label}” was added`,
     link: '/admin/queues',
@@ -73,9 +80,7 @@ async function onQueueCreated(p) {
 }
 
 async function onQueueArchived(p) {
-  await createNotification({
-    recipients: await adminUsernames(),
-    type: 'queue',
+  await notifyAdmins({
     title: 'Queue archived',
     body: `“${p.label}” was archived`,
     link: '/admin/queues',

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apiPublicConfig } from '../services/api.js';
+import { currentBranch, MAIN } from '../utils/branch.js';
 import { setCustomQueues } from '../utils/queueRegistry.js';
 
 /**
@@ -7,7 +8,7 @@ import { setCustomQueues } from '../utils/queueRegistry.js';
  * used to be fetched once per component, which meant up to ten identical
  * requests for a single page.
  */
-const KEY = 'queueless.appConfig';
+const KEY = currentBranch() === MAIN ? 'queueless.appConfig' : `queueless.appConfig.${currentBranch()}`;
 const FALLBACK = Object.freeze({ industry: 'general', orgName: 'QueueLess' });
 const MAX_AGE_MS = 60_000;
 

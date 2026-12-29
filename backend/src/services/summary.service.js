@@ -3,12 +3,14 @@
  * waited. Counted from the live tokens. When the queue is cleared during the
  * day, the figures so far are kept, so the email still covers all of it.
  */
-const { refs, db } = require('../config/firebase');
+const { refs } = require('../config/firebase');
+const { MAIN, currentBranch, perBranch } = require('../config/branch');
+const { listBranches } = require('./branch.service');
 const config = require('../config/env');
 const { localDate, localTime, localHour } = require('../utils/localTime');
 
 const RETRY_MS = 15 * 60 * 1000;
-let nextTry = 0;
+const retry = perBranch(() => ({ at: 0 }));
 
 const EMPTY = { issued: 0, served: 0, missed: 0, waitSeconds: 0, waits: 0, longestWaitSeconds: 0, byService: {}, byHour: {} };
 
@@ -95,6 +97,11 @@ async function sendSummary() {
   const to = cfg.summaryEmails || [];
   if (!to.length) throw Object.assign(new Error('Add at least one email address for the daily summary.'), { statusCode: 400 });
   const summary = await buildSummary();
+  // With several branches, the email says which one it is about.
+  const branches = await listBranches();
+  const branch = currentBranch();
+  if (branches.length > 1) summary.orgName += `, ${branches.find(b => b.id === branch)?.name}`;
+  if (branch !== MAIN) summary.branch = branch;
   await require('./email.service').sendSummaryEmail({ to, summary });
   return { sentTo: to.length, summary };
 }
@@ -106,18 +113,18 @@ async function sendSummary() {
 async function sendIfDue({ beforeReset = false } = {}) {
   const cfg = (await refs.appConfig().once('value')).val() || {};
   if (!config.email.host || !cfg.summaryTime || !cfg.summaryEmails?.length) return false;
-  if (!beforeReset && (localTime() < cfg.summaryTime || Date.now() < nextTry)) return false;
+  if (!beforeReset && (localTime() < cfg.summaryTime || Date.now() < retry().at)) return false;
 
   // Claimed before sending, so two servers cannot both send it.
   const today = localDate();
-  const claim = await db.ref('config/summarySentOn').transaction(on => (on === today ? undefined : today));
+  const claim = await refs.summarySentOn().transaction(on => (on === today ? undefined : today));
   if (!claim.committed) return false;
   try {
     await sendSummary();
     return true;
   } catch (err) {
-    nextTry = Date.now() + RETRY_MS;
-    await db.ref('config/summarySentOn').set(cfg.summarySentOn || null);
+    retry().at = Date.now() + RETRY_MS;
+    await refs.summarySentOn().set(cfg.summarySentOn || null);
     throw err;
   }
 }

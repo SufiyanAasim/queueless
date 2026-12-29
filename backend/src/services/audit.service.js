@@ -6,6 +6,8 @@
  */
 const crypto = require('crypto');
 const { refs } = require('../config/firebase');
+const { MAIN, currentBranch } = require('../config/branch');
+const { mayUse } = require('./branch.service');
 
 async function record({ actor, action, target = null, meta = null }) {
   try {
@@ -16,6 +18,7 @@ async function record({ actor, action, target = null, meta = null }) {
       action,
       target,
       meta,
+      branch: currentBranch(),
       at: Date.now(),
     });
   } catch (err) {
@@ -23,9 +26,11 @@ async function record({ actor, action, target = null, meta = null }) {
   }
 }
 
-async function list({ limit = 100 } = {}) {
+/** The latest actions, in the branches this person may see. */
+async function list({ limit = 100, user = null } = {}) {
   const snap = await refs.auditLogs().once('value');
   return Object.values(snap.val() || {})
+    .filter(entry => mayUse(user, entry.branch || MAIN))
     .sort((a, b) => b.at - a.at)
     .slice(0, limit);
 }

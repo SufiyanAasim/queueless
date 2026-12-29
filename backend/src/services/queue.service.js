@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-const { refs, db } = require('../config/firebase');
+const { refs } = require('../config/firebase');
+const { perBranch, withBranch } = require('../config/branch');
 const config = require('../config/env');
 const { isBuiltIn } = require('../config/services');
 const analytics = require('./analytics.service');
@@ -25,10 +26,11 @@ const fail = (statusCode, message, code) => Object.assign(new Error(message), { 
  * Calls run one after another. Two desks that press the button together must
  * not both be given the person at the front.
  */
-let lastCall = Promise.resolve();
+const calls = perBranch(() => ({ last: Promise.resolve() }));
 const oneAtATime = (fn) => (...args) => {
-  const run = lastCall.then(() => fn(...args));
-  lastCall = run.catch(() => {});
+  const line = calls();
+  const run = line.last.then(() => fn(...args));
+  line.last = run.catch(() => {});
   return run;
 };
 
@@ -168,7 +170,7 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   if (!txResult.committed) throw new Error('Failed to allocate token number. Please retry.');
   const number = txResult.snapshot.val().value;
 
-  const id = crypto.randomUUID();
+  const id = withBranch(crypto.randomUUID());
   const issuedAt = Date.now();
   const tokenRecord = {
     id,
@@ -186,7 +188,7 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
     answers: savedAnswers,
     referred: false,
   };
-  await db.ref('queue').update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
+  await refs.queue().update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
 
   analytics.logEvent({
     event_type: 'token_issued',
@@ -283,7 +285,7 @@ async function delayToken(tokenId) {
   }
 
   // Counted first, so a double tap cannot move the token twice past the limit.
-  const claim = await db.ref(`queue/tokens/${tokenId}/delays`).transaction(n => ((n || 0) >= LATE_LIMIT ? undefined : (n || 0) + 1));
+  const claim = await refs.tokenField(tokenId, 'delays').transaction(n => ((n || 0) >= LATE_LIMIT ? undefined : (n || 0) + 1));
   if (!claim.committed) {
     throw Object.assign(new Error('You have already moved back twice. Please speak to the staff.'), { statusCode: 409 });
   }
@@ -355,7 +357,7 @@ async function advance({ next, current, desk, staffUsername, auto = false, turns
     updates['state/lastCalledAt'] = now;
     updates[`state/turns/${next.service}`] = turns || null;
   }
-  if (Object.keys(updates).length) await db.ref('queue').update(updates);
+  if (Object.keys(updates).length) await refs.queue().update(updates);
   logServed?.();
   if (called) {
     analytics.logEvent({
@@ -635,7 +637,7 @@ async function resetQueue() {
   const tokens = Object.values((await refs.tokens().once('value')).val() || {});
   if (tokens.length) await require('./summary.service').keepToday(tokens);
   // One write, so no screen sees half of a cleared queue.
-  await db.ref('queue').update({
+  await refs.queue().update({
     tokens: null,
     board: null,
     counter: { value: 0 },
@@ -672,7 +674,7 @@ async function requeueToken(tokenId) {
   }
 
   // One rejoin per ticket. Claimed first, so a double tap cannot take two places.
-  const claim = await db.ref(`queue/tokens/${tokenId}/requeued`).transaction(done => (done ? undefined : true));
+  const claim = await refs.tokenField(tokenId, 'requeued').transaction(done => (done ? undefined : true));
   if (!claim.committed) {
     throw Object.assign(new Error('This token has already been put back in the queue.'), { statusCode: 409 });
   }
@@ -687,7 +689,7 @@ async function requeueToken(tokenId) {
       answered: token.answers || [],
     });
   } catch (err) {
-    await db.ref(`queue/tokens/${tokenId}/requeued`).remove();
+    await refs.tokenField(tokenId, 'requeued').remove();
     throw err;
   }
 

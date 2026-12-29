@@ -5,7 +5,7 @@
  * ticket, so browsers may not read it. `queue/board` is the copy everyone can
  * read: only what a wall display shows, keyed by number and never by id.
  */
-const { refs, db } = require('../config/firebase');
+const { refs } = require('../config/firebase');
 
 const ACTIVE = ['waiting', 'called'];
 const keyOf = (token) => `n${token.number}`;
@@ -38,7 +38,7 @@ const boardUpdate = (token) => ({ [`board/${keyOf(token)}`]: entryFor(token) });
 async function updateToken(token, patch) {
   const updates = boardUpdate({ ...token, ...patch });
   for (const [k, v] of Object.entries(patch)) updates[`tokens/${token.id}/${k}`] = v;
-  await db.ref('queue').update(updates);
+  await refs.queue().update(updates);
 }
 
 const same = (a, b) => Object.keys({ ...a, ...b }).every(k => (a[k] ?? null) === (b[k] ?? null));

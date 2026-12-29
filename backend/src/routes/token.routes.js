@@ -3,6 +3,8 @@ const Joi = require('joi');
 const { validate } = require('../middleware/validate');
 const asyncHandler = require('../utils/asyncHandler');
 const controller = require('../controllers/token.controller');
+const { TOKEN_RE } = require('../config/branch');
+const { branchFromToken } = require('../middleware/branch');
 
 const takeTokenSchema = Joi.object({
   service: Joi.string().min(1).max(50).default('general'),
@@ -16,8 +18,10 @@ const takeTokenSchema = Joi.object({
 });
 
 const tokenIdParamSchema = Joi.object({
-  id: Joi.string().uuid().required(),
+  id: Joi.string().pattern(TOKEN_RE).required(),
 });
+
+router.param('id', (req, res, next) => branchFromToken(r => r.params.id)(req, res, next));
 
 router.post('/', validate(takeTokenSchema), asyncHandler(controller.takeToken));
 router.get('/:id', validate(tokenIdParamSchema, 'params'), asyncHandler(controller.getTokenStatus));
