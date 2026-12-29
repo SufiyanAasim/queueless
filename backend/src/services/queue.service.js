@@ -122,7 +122,7 @@ const calledAt = (tokens, service) => tokens.filter(t => t.status === TOKEN_STAT
 /** Desks sharing one line: everyone who is serving someone, and at least one. */
 const desksAt = (tokens, service) => Math.max(1, calledAt(tokens, service).length);
 
-async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false, answers = null, answered = null } = {}) {
+async function issueToken({ id = withBranch(crypto.randomUUID()), service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false, answers = null, answered = null } = {}) {
   const { tokens, state, lastTokens, holidays } = await readLine();
   const isPriorityToken = priority === 'priority';
 
@@ -170,7 +170,6 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   if (!txResult.committed) throw new Error('Failed to allocate token number. Please retry.');
   const number = txResult.snapshot.val().value;
 
-  const id = withBranch(crypto.randomUUID());
   const issuedAt = Date.now();
   const tokenRecord = {
     id,
