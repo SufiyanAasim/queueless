@@ -82,6 +82,12 @@ class NotEnough(unittest.TestCase):
     def test_too_few_days(self):
         self.assertIn("over 5 days", rt.retrain(events(per_day=100, days=3), live_model(120))["reason"])
 
+    def test_the_smallest_allowed_amount_is_enough_for_a_comparison(self):
+        result = rt.retrain(events(per_day=10, days=10), live_model(120))
+        self.assertEqual(result["visits"], 100)
+        self.assertEqual(result["testVisits"], 30)
+        self.assertEqual(result["outcome"], "promote")
+
     def test_visits_the_live_model_learned_from_are_not_used_against_it(self):
         result = rt.retrain(events(), live_model(120, source="event-log", days_ago=0))
         self.assertEqual(result["outcome"], "keep")

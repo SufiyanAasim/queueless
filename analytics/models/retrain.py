@@ -71,10 +71,12 @@ def average_error(model: dict, visits: pd.DataFrame, otherwise: float) -> float:
 
 def test_starts_at(visits: pd.DataFrame, live: dict | None) -> float:
     """
-    The newest fifth of the visits, and nothing the live model may have learned
-    from. A model trained on simulated visits has seen none of them.
+    The newest fifth of the visits, or the newest 30 when that is more, and
+    nothing the live model may have learned from. A model trained on simulated
+    visits has seen none of them.
     """
-    start = float(visits["timestamp"].iloc[int(len(visits) * (1 - TEST_SHARE))])
+    newest = max(MIN_TEST_VISITS, round(len(visits) * TEST_SHARE))
+    start = float(visits["timestamp"].iloc[-newest])
     if live and live.get("source") != "simulated":
         start = max(start, pd.Timestamp(live["trainedAt"]).timestamp() * 1000)
     return start
