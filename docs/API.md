@@ -73,6 +73,9 @@ access gets 403 with code `BRANCH_DENIED` and `branches`, the ids they may use.
 | PUT  | `/admin/queue/tokens/:tokenId/note` | Attach note |
 | POST | `/admin/auto-mode/start` · `/stop` · GET `/admin/auto-mode` | ML auto-call |
 | PUT/DELETE | `/admin/announcement` | Set / clear broadcast |
+| GET | `/admin/appointments` | Bookings of the current branch |
+| PUT | `/admin/appointments/:id/confirm` · `/cancel` | Confirm or cancel a booking |
+| GET | `/admin/feedback` | Ratings and comments |
 
 ## Custom queues (admin)
 
@@ -93,7 +96,7 @@ access gets 403 with code `BRANCH_DENIED` and `branches`, the ids they may use.
 |--------|----------|-------------|
 | GET | `/staff/queue` | Live queue state |
 | POST | `/staff/queue/call-next` | Call next for assigned service |
-| POST | `/staff/queue/finish/:tokenId` · `/recall/:tokenId` · `/return/:tokenId` | Finish, call again, bring back (own counter only) |
+| POST | `/staff/queue/skip/:tokenId` · `/finish/:tokenId` · `/recall/:tokenId` · `/return/:tokenId` | No-show, finish, call again, bring back (own counter only) |
 | PUT | `/staff/desk` | `{desk}`: where this person sits |
 | POST | `/staff/queue/refer/:tokenId` | Transfer `{toService, reason?}` |
 | PUT | `/staff/queue/tokens/:tokenId/note` | Attach note |

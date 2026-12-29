@@ -101,6 +101,18 @@ A screen at the entrance where visitors touch a service and get a ticket. Under
 - One network address can take 10 tokens a minute. Phones on the same Wi-Fi
   count too.
 
+## Bookings (`/admin/appointments`)
+
+Customers book at `/book`. Confirm or cancel each request here. When its time
+comes, a confirmed booking joins the priority line by itself. The server has to be
+awake at that time: on free hosting it sleeps when nobody uses it, and a booking
+is only added in the first five minutes of its slot.
+
+## Feedback (`/admin/feedback`)
+
+Ratings and comments from customers, with the average. To add what someone said at
+the desk, paste the link or ID of their ticket. The visit must be finished.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /

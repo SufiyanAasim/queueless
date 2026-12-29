@@ -11,7 +11,7 @@ conventions, and quality bar for changes to QueueLess.
 3. Verify your environment before changing anything:
 
 ```bash
-cd backend && npm test          # 48 integration tests, no Firebase needed
+cd backend && npm test          # 204 tests, no Firebase needed
 cd ../frontend && npm run build # production build must pass
 ```
 
@@ -63,13 +63,17 @@ Rules:
 
 - Lower-case type, optional scope in parentheses, imperative description.
 - One logical change per commit; keep unrelated churn out.
+- Sign your commits with a
+  [signing key](https://docs.github.com/authentication/managing-commit-signature-verification),
+  so that they show as **Verified**.
 - Reference issues in the body (`Refs #12`, `Closes #34`).
 
 ## Pull requests
 
 - Title follows the same convention as commits (`feat(auth): implement PIN lockout`).
 - Fill in the PR template — summary, changes, testing, screenshots for UI.
-- All checks must pass: backend tests, frontend build, analytics pipeline.
+- All checks must pass: backend tests, frontend build, analytics pipeline and
+  release consistency. Only the ones for the files you changed run.
 - UI changes must be verified in **both light and dark mode**.
 - New endpoints need a test in `backend/tests/` and a row in
   [docs/API.md](docs/API.md).
