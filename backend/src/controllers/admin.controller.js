@@ -5,13 +5,14 @@ const autoModeService = require('../services/autoMode.service');
 const staffService = require('../services/staff.service');
 const analyticsService = require('../services/analytics.service');
 const predictionService = require('../services/prediction.service');
+const trainingService = require('../services/training.service');
 const auditService = require('../services/audit.service');
 const authService = require('../services/auth.service');
 const { forgetSession } = require('../services/session.service');
 const { parseUsername, parsePassword } = require('../utils/account');
 const { refs } = require('../config/firebase');
+const branchService = require('../services/branch.service');
 const { localDate, localTime } = require('../utils/localTime');
-const path = require('path');
 const config = require('../config/env');
 
 const BCRYPT_ROUNDS = 10;
@@ -91,16 +92,11 @@ async function getAnalytics(req, res) {
 async function exportAnalyticsCsv(req, res) {
   // With the Mongo sink the full history lives there; the local file on a
   // hosted server is wiped on every deploy.
-  if (config.analytics.sink === 'mongo') {
-    const csv = await analyticsService.exportEventsCsv();
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="queue_events.csv"');
-    return res.send(csv);
-  }
-  const filepath = path.resolve(__dirname, '..', '..', config.analytics.csvPath);
-  res.download(filepath, 'queue_events.csv', err => {
-    if (err && !res.headersSent) res.status(404).json({ error: 'CSV file not found yet.' });
-  });
+  const csv = config.analytics.sink === 'mongo' ? await analyticsService.exportEventsCsv() : await analyticsService.readEventsFile();
+  if (!csv) return res.status(404).json({ error: 'CSV file not found yet.' });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="queue_events.csv"');
+  return res.send(csv);
 }
 
 async function getStaffMetrics(req, res) {
@@ -113,8 +109,12 @@ async function getPredictions(req, res) {
   res.json(data);
 }
 
+async function getTraining(req, res) {
+  res.json(await trainingService.getTrainingStatus());
+}
+
 async function getAuditLog(req, res) {
-  res.json(await auditService.list({ limit: 200 }));
+  res.json(await auditService.list({ limit: 200, user: req.user }));
 }
 
 async function startAutoMode(req, res) {
@@ -155,11 +155,29 @@ function readEmails(value) {
   return list.length ? list : null;
 }
 
+const MAX_HOLIDAYS = 60;
+
+/** Days the whole place is closed, in order and once each, or null. Past ones are dropped. */
+function readHolidays(value) {
+  const bad = (message) => Object.assign(new Error(message), { statusCode: 400 });
+  if (value !== null && !Array.isArray(value)) throw bad('holidays must be a list.');
+  const today = localDate();
+  const days = new Map();
+  for (const h of value || []) {
+    const date = String(h?.date || '');
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+    if (!real) throw bad('Every holiday needs a real date, as YYYY-MM-DD.');
+    if (date >= today) days.set(date, { date, name: String(h.name || '').trim().slice(0, 60) || null });
+  }
+  if (days.size > MAX_HOLIDAYS) throw bad(`You can keep ${MAX_HOLIDAYS} holidays at most.`);
+  return days.size ? [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) : null;
+}
+
 const VALID_INDUSTRIES = ['general', 'bank', 'medical', 'restaurant'];
 const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function updateAppConfig(req, res) {
-  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens } = req.body;
+  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens, holidays } = req.body;
   if (industry && !VALID_INDUSTRIES.includes(industry)) {
     throw Object.assign(new Error(`Invalid industry. Must be one of: ${VALID_INDUSTRIES.join(', ')}.`), { statusCode: 400 });
   }
@@ -190,6 +208,7 @@ async function updateAppConfig(req, res) {
     // A time already past today starts tomorrow, not the minute it is saved.
     summarySentOn: summaryTime && summaryTime !== before && summaryTime <= localTime() ? localDate() : undefined,
     priorityRatio,
+    holidays: holidays !== undefined ? readHolidays(holidays) : undefined,
     lastTokens: lastTokens !== undefined ? Boolean(lastTokens) : undefined,
     industry: industry ?? undefined,
     orgName: orgName ?? undefined,
@@ -202,6 +221,7 @@ async function updateAppConfig(req, res) {
   Object.keys(updates).forEach(k => updates[k] === undefined && delete updates[k]);
 
   await refs.appConfig().update(updates);
+  branchService.forgetBranches(); // the first branch is named after its city
   const { summarySentOn, ...saved } = updates;
   res.json({ message: 'Config updated.', ...saved });
 }
@@ -236,6 +256,49 @@ async function assignStaffQueue(req, res) {
   const { username } = req.params;
   const result = await staffService.assignStaffToQueue(username, req.body?.service);
   res.json({ message: `${username} assigned to "${result.service}".`, ...result });
+}
+
+async function moveStaff(req, res) {
+  const branch = String(req.body?.branch || '');
+  if (!branchService.mayUse(req.user, branch)) throw Object.assign(new Error('Your account has no access to this branch.'), { statusCode: 403 });
+  const result = await staffService.moveStaff(req.params.username, branch);
+  auditService.record({ actor: req.user.sub, action: 'staff.moved', target: result.username, meta: { to: branch } });
+  res.json(result);
+}
+
+async function listBranches(req, res) {
+  res.json(await branchService.overview(req.user));
+}
+
+async function createBranch(req, res) {
+  const branch = await branchService.createBranch(req.body);
+  auditService.record({ actor: req.user.sub, action: 'branch.created', target: branch.id });
+  res.status(201).json(branch);
+}
+
+async function renameBranch(req, res) {
+  const result = await branchService.renameBranch(req.params.id, req.body?.name);
+  auditService.record({ actor: req.user.sub, action: 'branch.renamed', target: result.id, meta: { name: result.name } });
+  res.json(result);
+}
+
+async function archiveBranch(req, res) {
+  const result = await branchService.setArchived(req.params.id, req.body?.archived !== false);
+  auditService.record({ actor: req.user.sub, action: result.archived ? 'branch.closed' : 'branch.reopened', target: result.id });
+  res.json(result);
+}
+
+async function setAdminBranches(req, res) {
+  const { username } = req.params;
+  if (username === req.user.sub) throw Object.assign(new Error('You cannot change your own access.'), { statusCode: 400 });
+  const account = (await refs.admin(username).once('value')).val();
+  if (!account) throw Object.assign(new Error(`Admin "${username}" not found.`), { statusCode: 404 });
+  if (account.role === 'superadmin') throw Object.assign(new Error('An owner always has access to every branch.'), { statusCode: 400 });
+  const branches = await branchService.parseAccess(req.body?.branches);
+  await refs.admin(username).update({ branches });
+  forgetSession('admin', username);
+  auditService.record({ actor: req.user.sub, action: 'admin.branches_changed', target: username, meta: { branches: branches || 'all' } });
+  res.json({ username, branches });
 }
 
 async function queueStaff(req, res) {
@@ -390,16 +453,18 @@ async function reorderQueues(req, res) {
 async function listAdmins(req, res) {
   const snap = await refs.admins().once('value');
   const all = snap.val() || {};
-  const admins = Object.values(all).map(({ username, displayName, role }) => ({
+  const admins = Object.values(all).map(({ username, displayName, role, branches }) => ({
     username,
     displayName: displayName || username,
     role: role || 'admin',
+    branches: (role !== 'superadmin' && branches) || null,
   }));
   res.json(admins);
 }
 
 async function createAdmin(req, res) {
   const { username, password, displayName, role } = req.body;
+  const branches = await branchService.parseAccess(req.body.branches);
   const uname = parseUsername(username);
   parsePassword(password);
   const desiredRole = role || 'admin';
@@ -423,6 +488,7 @@ async function createAdmin(req, res) {
     passwordHash,
     displayName: displayName?.trim() || uname,
     role: desiredRole,
+    branches,
     createdAt: Date.now(),
   };
   await refs.admin(uname).set(record);
@@ -432,6 +498,7 @@ async function createAdmin(req, res) {
     username: record.username,
     displayName: record.displayName,
     role: record.role,
+    branches,
     createdAt: record.createdAt,
   });
 }
@@ -468,16 +535,17 @@ async function setAdminRole(req, res) {
   if (!snap.exists()) {
     throw Object.assign(new Error(`Admin "${username}" not found.`), { statusCode: 404 });
   }
-  await refs.admin(username).update({ role });
+  await refs.admin(username).update({ role, ...(role === 'superadmin' && { branches: null }) });
   forgetSession('admin', username);
   auditService.record({ actor: req.user.sub, action: 'admin.role_changed', target: username, meta: { role } });
   res.json({ username, role });
 }
 
 module.exports = {
+  moveStaff, listBranches, createBranch, renameBranch, archiveBranch, setAdminBranches,
   finishToken, recallToken, returnToken, setStaffDesk,
   callNext, callNextPriority, pause, resume, activeQueue, reset,
-  getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getAuditLog,
+  getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getTraining, getAuditLog,
   startAutoMode, stopAutoMode, getAutoModeStatus,
   getAppConfig, updateAppConfig, sendSummary,
   getFeedback,

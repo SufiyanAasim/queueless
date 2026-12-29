@@ -60,6 +60,7 @@ CSV_COLUMNS = [
     "service_duration_seconds",
     "staff_username",   # the counter / operator that served the token
     "org_name",         # organisation name for traceability
+    "branch",           # empty for the first branch
 ]
 
 SERVICES = ["general", "consultation", "transaction"]
@@ -109,6 +110,7 @@ class Event:
     service_duration_seconds: int | None = None
     staff_username: str | None = None
     org_name: str | None = None
+    branch: str | None = None
 
     def to_row(self) -> list:
         return [getattr(self, c) if getattr(self, c) is not None else "" for c in CSV_COLUMNS]

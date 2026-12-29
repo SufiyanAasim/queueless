@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-const { refs, db } = require('../config/firebase');
+const { refs } = require('../config/firebase');
+const { perBranch, withBranch } = require('../config/branch');
 const config = require('../config/env');
 const { isBuiltIn } = require('../config/services');
 const analytics = require('./analytics.service');
@@ -7,6 +8,7 @@ const emailService = require('./email.service');
 const { boardUpdate, updateToken } = require('./board.service');
 const { compareTokens, isPriorityTier, orderLine, placeBehind } = require('./line.service');
 const { unavailable, REASONS } = require('./availability.service');
+const { readAnswers } = require('./questions.service');
 const { emit, EVENTS } = require('../events/bus');
 
 const { localDate } = require('../utils/localTime');
@@ -24,10 +26,11 @@ const fail = (statusCode, message, code) => Object.assign(new Error(message), { 
  * Calls run one after another. Two desks that press the button together must
  * not both be given the person at the front.
  */
-let lastCall = Promise.resolve();
+const calls = perBranch(() => ({ last: Promise.resolve() }));
 const oneAtATime = (fn) => (...args) => {
-  const run = lastCall.then(() => fn(...args));
-  lastCall = run.catch(() => {});
+  const line = calls();
+  const run = line.last.then(() => fn(...args));
+  line.last = run.catch(() => {});
   return run;
 };
 
@@ -110,8 +113,8 @@ async function readLine() {
   const [tokens, state, cfg] = await Promise.all([
     refs.tokens().once('value'), refs.queueState().once('value'), refs.appConfig().once('value'),
   ]);
-  const { priorityRatio = null, lastTokens = false } = cfg.val() || {};
-  return { tokens: Object.values(tokens.val() || {}), state: state.val() || {}, priorityRatio, lastTokens };
+  const { priorityRatio = null, lastTokens = false, holidays = null } = cfg.val() || {};
+  return { tokens: Object.values(tokens.val() || {}), state: state.val() || {}, priorityRatio, lastTokens, holidays };
 }
 
 const waitingAt = (tokens, service) => tokens.filter(t => t.status === TOKEN_STATUS.WAITING && t.service === service);
@@ -119,8 +122,8 @@ const calledAt = (tokens, service) => tokens.filter(t => t.status === TOKEN_STAT
 /** Desks sharing one line: everyone who is serving someone, and at least one. */
 const desksAt = (tokens, service) => Math.max(1, calledAt(tokens, service).length);
 
-async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false } = {}) {
-  const { tokens, state, lastTokens } = await readLine();
+async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false, answers = null, answered = null } = {}) {
+  const { tokens, state, lastTokens, holidays } = await readLine();
   const isPriorityToken = priority === 'priority';
 
   if (state.status === QUEUE_STATUS.PAUSED && !isPriorityToken) {
@@ -142,13 +145,18 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   const { queue, closed } = await findQueue(service);
   if (closed) throw fail(423, 'This counter is closed right now. Please choose another one.');
   // A confirmed booking was already accepted for this time.
-  const reason = !booked && queue && unavailable({
-    queue, lastTokens, priority: isPriorityToken,
+  const reason = !booked && unavailable({
+    // A built-in counter has no settings of its own, and emergencies never wait for a holiday to end.
+    queue: queue || (service === 'emergency' ? { openOnHolidays: true } : null),
+    lastTokens, holidays, priority: isPriorityToken,
     waiting: waitingAt(tokens, service).length,
     desks: desksAt(tokens, service),
     perPerson: await analytics.serviceSecondsFor(service),
   });
   if (reason) throw fail(423, REASONS[reason], reason.toUpperCase());
+  // Bookings and people who rejoin have answered already.
+  const saidBefore = booked || answered !== null;
+  const savedAnswers = saidBefore ? (answered?.length ? answered : null) : readAnswers(queue?.questions, answers);
 
   const parsedGroupSize = parseInt(groupSize, 10);
   const safeGroupSize = (!isNaN(parsedGroupSize) && parsedGroupSize >= 1 && parsedGroupSize <= 10)
@@ -162,7 +170,7 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   if (!txResult.committed) throw new Error('Failed to allocate token number. Please retry.');
   const number = txResult.snapshot.val().value;
 
-  const id = crypto.randomUUID();
+  const id = withBranch(crypto.randomUUID());
   const issuedAt = Date.now();
   const tokenRecord = {
     id,
@@ -177,9 +185,10 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
     groupSize: safeGroupSize,
     patientName: patientName ? String(patientName).trim().slice(0, 100) : null,
     note: note ? String(note).trim().slice(0, 500) : null,
+    answers: savedAnswers,
     referred: false,
   };
-  await db.ref('queue').update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
+  await refs.queue().update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
 
   analytics.logEvent({
     event_type: 'token_issued',
@@ -276,7 +285,7 @@ async function delayToken(tokenId) {
   }
 
   // Counted first, so a double tap cannot move the token twice past the limit.
-  const claim = await db.ref(`queue/tokens/${tokenId}/delays`).transaction(n => ((n || 0) >= LATE_LIMIT ? undefined : (n || 0) + 1));
+  const claim = await refs.tokenField(tokenId, 'delays').transaction(n => ((n || 0) >= LATE_LIMIT ? undefined : (n || 0) + 1));
   if (!claim.committed) {
     throw Object.assign(new Error('You have already moved back twice. Please speak to the staff.'), { statusCode: 409 });
   }
@@ -348,7 +357,7 @@ async function advance({ next, current, desk, staffUsername, auto = false, turns
     updates['state/lastCalledAt'] = now;
     updates[`state/turns/${next.service}`] = turns || null;
   }
-  if (Object.keys(updates).length) await db.ref('queue').update(updates);
+  if (Object.keys(updates).length) await refs.queue().update(updates);
   logServed?.();
   if (called) {
     analytics.logEvent({
@@ -628,7 +637,7 @@ async function resetQueue() {
   const tokens = Object.values((await refs.tokens().once('value')).val() || {});
   if (tokens.length) await require('./summary.service').keepToday(tokens);
   // One write, so no screen sees half of a cleared queue.
-  await db.ref('queue').update({
+  await refs.queue().update({
     tokens: null,
     board: null,
     counter: { value: 0 },
@@ -665,7 +674,7 @@ async function requeueToken(tokenId) {
   }
 
   // One rejoin per ticket. Claimed first, so a double tap cannot take two places.
-  const claim = await db.ref(`queue/tokens/${tokenId}/requeued`).transaction(done => (done ? undefined : true));
+  const claim = await refs.tokenField(tokenId, 'requeued').transaction(done => (done ? undefined : true));
   if (!claim.committed) {
     throw Object.assign(new Error('This token has already been put back in the queue.'), { statusCode: 409 });
   }
@@ -677,9 +686,10 @@ async function requeueToken(tokenId) {
       priority: token.priority || 'normal',
       groupSize: token.groupSize || 1,
       patientName: token.patientName || null,
+      answered: token.answers || [],
     });
   } catch (err) {
-    await db.ref(`queue/tokens/${tokenId}/requeued`).remove();
+    await refs.tokenField(tokenId, 'requeued').remove();
     throw err;
   }
 

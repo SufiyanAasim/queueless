@@ -7,6 +7,7 @@ const { version } = require('../package.json');
 
 const config = require('./config/env');
 const routes = require('./routes');
+const { branchFromHeader } = require('./middleware/branch');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const { redactUrl } = require('./utils/redact');
 
@@ -83,6 +84,14 @@ function buildApp() {
   });
   app.use(['/api/v1/appointments', '/api/v1/feedback'], publicFormLimiter);
 
+  app.use('/api/v1/training', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests from this address. Please retry in 15 minutes.' },
+  }));
+
   app.get('/', (req, res) => {
     res.json({
       message: 'Welcome to the QueueLess API server.',
@@ -91,7 +100,7 @@ function buildApp() {
     });
   });
 
-  app.use('/api/v1', routes);
+  app.use('/api/v1', branchFromHeader, routes);
 
   app.use(notFound);
   app.use(errorHandler);

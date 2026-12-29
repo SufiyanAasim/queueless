@@ -1,4 +1,5 @@
-const { refs, db } = require('../config/firebase');
+const { refs } = require('../config/firebase');
+const { forEachBranch } = require('./branch.service');
 const analytics = require('./analytics.service');
 const { boardUpdate, rebuildBoard } = require('./board.service');
 
@@ -26,7 +27,7 @@ async function sweepExpiredTokens() {
     }
 
     if (count > 0) {
-      await db.ref('queue').update(updates);
+      await refs.queue().update(updates);
       console.log(`[expiry] Marked ${count} token(s) as expired.`);
 
       // Log one analytics event per expired token
@@ -53,8 +54,9 @@ async function sweepExpiredTokens() {
 function startExpirySweep() {
   if (sweepTimer) return;
   // Run once immediately on boot, then on interval.
-  sweepExpiredTokens();
-  sweepTimer = setInterval(sweepExpiredTokens, SWEEP_INTERVAL_MS);
+  const sweepAll = () => forEachBranch(sweepExpiredTokens).catch(err => console.error('[expiry]', err.message));
+  sweepAll();
+  sweepTimer = setInterval(sweepAll, SWEEP_INTERVAL_MS);
   console.log('[expiry] Token expiry sweeper started (every 5 min).');
 }
 

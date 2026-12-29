@@ -5,6 +5,9 @@
 - `/staff/login` — username + password.
 - `/kiosk` — full-screen PIN pad for shared counter terminals.
 
+You work in one branch. An admin can move you to another, and you then see that
+branch's line.
+
 Sessions expire automatically; you'll be returned to login with a notice.
 
 ## Your queue (`/staff`)
@@ -28,6 +31,7 @@ own visits.
 - **Refer to another counter →** — e.g. OPD doctor sends a patient to the
   Eye Specialist. The token keeps its number, joins the destination queue
   with priority, and never auto-expires mid-transfer.
+- If your counter asks questions, the answers are shown with the customer.
 - Add a note to the current token. Only staff and admins can see it.
 - A banner warns when priority customers are waiting at other counters.
 

@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { apiBookAppointment } from '../services/api.js';
-import { useAppConfig, useAppConfigReady } from '../hooks/useAppConfig.js';
+import { refreshAppConfig, useAppConfig, useAppConfigReady } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { getServiceLabel } from '../utils/industry.js';
-import { minutesToClose } from '../utils/availability.js';
+import { isClosed } from '../utils/availability.js';
 import { apiError, localDate, parseLocalDate } from '../utils/tokens.js';
+import QuestionFields, { allAnswered, answersFor } from '../components/QuestionFields.jsx';
 import ServicePicker from '../components/ServicePicker.jsx';
 import { Field, Loading, Notice, Page, PageHeader, SplitPage } from '../components/ui.jsx';
 
@@ -39,6 +40,7 @@ export default function BookAppointment() {
   const ready = useAppConfigReady();
   const { services } = useQueues();
   const [form, setForm] = useState(() => ({ name: '', service: null, date: firstOpenDate(), timeSlot: null, phone: '', email: '' }));
+  const [answers, setAnswers] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [booked, setBooked] = useState(null);
@@ -47,8 +49,9 @@ export default function BookAppointment() {
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
   const service = services.some(s => s.id === form.service) ? form.service : services[0]?.id;
-  const hours = services.find(s => s.id === service)?.workingHours;
-  const slots = slotsFor(form.date).filter(slot => minutesToClose(hours, slot) !== 0);
+  const counter = services.find(s => s.id === service);
+  const slots = form.date ? slotsFor(form.date).filter(slot => !isClosed(counter, cfg, slot, form.date)) : [];
+  const holiday = counter?.openOnHolidays ? null : cfg.holidays?.find(h => h.date === form.date);
   const timeSlot = slots.includes(form.timeSlot) ? form.timeSlot : slots[0] || '';
 
   const submit = async (e) => {
@@ -56,8 +59,9 @@ export default function BookAppointment() {
     setSubmitting(true);
     setError(null);
     try {
-      setBooked(await apiBookAppointment({ ...form, service, timeSlot }));
+      setBooked(await apiBookAppointment({ ...form, service, timeSlot, answers: answersFor(counter?.questions, answers) }));
     } catch (err) {
+      if (err.response?.data?.code === 'ANSWERS') refreshAppConfig(true);
       setError(t(apiError(err, 'Your request could not be sent. Please try again.')));
     } finally {
       setSubmitting(false);
@@ -102,11 +106,13 @@ export default function BookAppointment() {
               </select>
             </Field>
           </div>
+          {!slots.length && <Notice>{holiday?.name ? <>{t('Closed on this day')}: <bdi>{t(holiday.name)}</bdi></> : t('No times are left on this day. Please pick another one.')}</Notice>}
+          <QuestionFields questions={counter?.questions} answers={answers} onChange={(id, value) => setAnswers(a => ({ ...a, [id]: value }))} />
           <Field label={t('Your name')}><input value={form.name} onChange={set('name')} required maxLength={100} autoComplete="name" placeholder={t('Full name')} className="field" /></Field>
           <Field label={t('Phone')} hint={t('Optional')}><input type="tel" value={form.phone} onChange={set('phone')} maxLength={30} autoComplete="tel" className="field" /></Field>
           <Field label={t('Email')} hint={t('Optional')}><input type="email" value={form.email} onChange={set('email')} maxLength={200} autoComplete="email" placeholder="you@example.com" className="field" /></Field>
           {error && <Notice tone="error">{error}</Notice>}
-          <button disabled={submitting || !slots.length || !form.name.trim()} className="btn-primary btn-lg w-full">{t(submitting ? 'Sending…' : 'Request this time')}</button>
+          <button disabled={submitting || !slots.length || !form.name.trim() || !allAnswered(counter?.questions, answers)} className="btn-primary btn-lg w-full">{t(submitting ? 'Sending…' : 'Request this time')}</button>
           <p className="text-sm text-graphite">{t('Coming today?')} <Link to="/take" className="link">{t('Take a token instead')}</Link></p>
         </div>
       </form>

@@ -6,6 +6,8 @@ import { useQueues } from '../hooks/useQueues.js';
 import { apiAdminConfig, apiSendSummary, apiUpdateConfig } from '../services/api.js';
 import { INDUSTRY_PROFILES } from '../utils/industry.js';
 import { apiError } from '../utils/tokens.js';
+import HolidayEditor from '../components/HolidayEditor.jsx';
+import KioskPanel from '../components/KioskPanel.jsx';
 import { Field, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 const CITIES = [
@@ -25,6 +27,7 @@ const toForm = (cfg, summary) => ({
   autoResetTime: cfg.autoResetTime || '',
   priorityRatio: cfg.priorityRatio ? String(cfg.priorityRatio) : '',
   lastTokens: Boolean(cfg.lastTokens),
+  holidays: cfg.holidays || [],
 });
 
 export default function AdminSetup() {
@@ -60,6 +63,7 @@ export default function AdminSetup() {
       autoResetTime: form.autoResetTime || null,
       priorityRatio: form.priorityRatio ? Number(form.priorityRatio) : null,
       lastTokens: form.lastTokens,
+      holidays: form.holidays,
     };
     try {
       const saved = await apiUpdateConfig({
@@ -69,7 +73,7 @@ export default function AdminSetup() {
       });
       if (summary) setSummary({ ...summary, summaryEmails: saved.summaryEmails, summaryTime: saved.summaryTime });
       setSent(null);
-      publishAppConfig({ ...cfg, ...next });
+      publishAppConfig({ ...cfg, ...next, holidays: saved.holidays });
       setEdits({});
       setMessage(['success', 'Settings saved.']);
     } catch (err) {
@@ -124,6 +128,12 @@ export default function AdminSetup() {
             </div>
           </div>
         </section>
+
+        <section className="panel panel-pad">
+          <h2 className="section-title">Holidays</h2>
+          <p className="mt-1 mb-4 text-sm text-graphite">Nobody can take a token or book a visit on these days. A queue can be set to stay open.</p>
+          <HolidayEditor holidays={form.holidays} onChange={holidays => { setEdits(f => ({ ...f, holidays })); setMessage(null); }} />
+        </section>
         </div>
 
         <div className="space-y-4">
@@ -160,6 +170,8 @@ export default function AdminSetup() {
             </label>
           </div>
         </section>
+
+        <KioskPanel />
         </div>
 
         <section className="panel panel-pad xl:col-span-2">

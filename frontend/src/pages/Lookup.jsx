@@ -31,8 +31,8 @@ export default function Lookup() {
           <div className="flex items-center justify-between gap-4 pb-5 mb-5 border-b border-rule">
             <div>
               <div className="label">{t('Taken on this device')}</div>
-              <div className="text-3xl font-semibold tracking-[-0.03em]">{tokenCode(saved, cfg.industry)}</div>
-              <div className="text-sm text-graphite">{t(getServiceLabel(saved.service, cfg.industry))}</div>
+              <div className="text-3xl font-semibold tracking-[-0.03em]">{saved.code || tokenCode(saved, cfg.industry)}</div>
+              <div className="text-sm text-graphite">{t(saved.serviceLabel || getServiceLabel(saved.service, cfg.industry))}</div>
             </div>
             <Link to={`/token/${saved.id}`} className="btn-primary">{t('Open')}</Link>
           </div>

@@ -12,6 +12,7 @@ export * from './api/public.js';
 export * from './api/auth.js';
 export * from './api/queue.js';
 export * from './api/queues.js';
+export * from './api/branches.js';
 export * from './api/staff.js';
 export * from './api/analytics.js';
 export * from './api/admin.js';

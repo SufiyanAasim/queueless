@@ -7,14 +7,14 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.8.0-blue)
-[![Container](https://img.shields.io/badge/GHCR-v1.8.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
-![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
+[![Container](https://img.shields.io/badge/GHCR-v2.0.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Atlas%20%E2%80%94%20Reach-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-204%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -28,7 +28,7 @@ their number is called. No app download, no accounts for customers.
 ---
 
 **Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
-**Latest release:** v1.8.0 — Kepler _(Orbit)_
+**Latest release:** v2.0.0 — Atlas _(Reach)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -51,10 +51,11 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 | ![Staff counter with several desks](docs/images/screenshots/staff.png)<br>**Staff counter with several desks** | ![Choosing a service](docs/images/screenshots/take.png)<br>**Choosing a service** |
 | ![Queue control](docs/images/screenshots/queue-control.png)<br>**Queue control** | ![Analytics](docs/images/screenshots/analytics.png)<br>**Analytics** |
 | ![Display board with desks and voice calls](docs/images/screenshots/display.png)<br>**Display board with desks and voice calls** | ![Customer pages in Urdu](docs/images/screenshots/urdu.png)<br>**Customer pages in Urdu** |
+| ![Model training](docs/images/screenshots/training.png)<br>**Model training** | ![Customer kiosk](docs/images/screenshots/kiosk.png)<br>**Customer kiosk** |
 
 </div>
 
-_Taken from v1.8.0 with demo data._
+_Taken with demo data. Model training is from v1.9.0, the kiosk from v1.9.5, the others from v1.8.0._
 
 ---
 
@@ -72,12 +73,19 @@ _Taken from v1.8.0 with demo data._
 - **Usual busy hours** — a normal day hour by hour on the start page, with the quietest time
 - **Honest counters** — closed or full counters say so, instead of handing out a token nobody will serve
 - **Urdu interface** — every customer page and the display board, mirrored from right to left
+- **Customer kiosk** (`/self-service`) — large buttons for a screen at the entrance, with tickets on 80 or 58 mm receipt paper
 - **Appointment booking** — pre-book a visit by date, time, and service at `/book`
 - **Confetti + sound alert** — browser celebration when your token is called
 - **Token history** — all tokens ever taken on this device at `/history`
 - **QR code on home page** — scan to join the queue without typing a URL
 - **Email tracking link** — optional email with token number and live-tracking link
 - **Feedback** — submit a star rating + comment after being served
+
+### Several branches
+- **One installation, many places** — every branch has its own queues, settings, display board, staff and reports
+- **Side by side** — today's figures of all branches at `/admin/branches`; add, rename, close or reopen one there
+- **The right people** — staff work in one branch, and an admin can be limited to some
+- **The right line** — customers choose their branch once, and a token's link always opens its own
 
 ### Admin portal (`/admin`)
 - **Live dashboard** — real-time queue state per service with priority section, waiting list, serving-now card
@@ -88,12 +96,15 @@ _Taken from v1.8.0 with demo data._
 - **Call next / skip / no-show** — advance the queue or mark a token expired
 - **Priority queue** — priority tokens served first across all service counters; regular queues auto-blocked until cleared
 - **Fair turns** — priority customers always first, or one regular customer after every one to five priority ones
+- **Hours per weekday and holidays** — a queue can keep other hours on some days, and holidays close the whole place at once
+- **Questions per queue** — up to five short questions before a token, with the answers next to the customer's number
 - **Opening hours and capacity** — enforced per queue, and tokens can stop once the line fills the time until closing
 - **Every desk at a glance** — finish, call again, refer or mark a no-show for each desk at a counter
 - **Pause / resume / reset** — full queue control including scheduled daily auto-reset
 - **ML Auto Mode** — automatically calls next tokens on a dynamically calculated interval from historical traffic
 - **Analytics dashboard** — peak-hour heatmap, hourly bar chart, service distribution, staff performance table, CSV export
 - **Detailed report** — full traffic heatmap, drop-off rate, staffing AI suggestions, print to PDF
+- **Model training** — database cluster health, progress towards the next retraining, weekly runs and the model in use at `/admin/training`
 - **Appointment management** — list, confirm, and cancel customer bookings; confirmed appointments auto-merge into the queue ±5 min
 - **Staff management** — create/remove staff, assign services, set PIN for kiosk login, see who is online/offline
 - **Admin accounts** — manage up to 10 admin accounts at `/admin/manage`; bcrypt-hashed passwords
@@ -172,7 +183,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (148 tests) |
+| Jest + Supertest | — | Unit and integration tests (204 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -201,7 +212,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Vercel | Frontend hosting, auto-deploy on push to `main`, SPA rewrites |
 | Render | Backend hosting, auto-deploy via `render.yaml` |
 | Firebase | Realtime Database + Security Rules |
-| GitHub Actions | CI — backend tests, frontend build, Firebase rules deploy |
+| GitHub Actions | CI — backend tests, frontend build, Firebase rules deploy; weekly model retraining |
 
 ---
 
@@ -220,11 +231,14 @@ queueless/
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── env.js              # Joi environment validation
+│   │   │   ├── branch.js           # The branch of the current request, token ids per branch
+│   │   │   ├── refs.js             # Every database path: per branch or shared
 │   │   │   └── firebase.js         # Admin SDK init + database refs
 │   │   ├── services/
 │   │   │   ├── queue.service.js    # Token issuance, call next (regular + priority), skip, expiry,
 │   │   │   │                       # per-service pause, re-queue, groupSize, staffUsername attribution
 │   │   │   ├── auth.service.js     # Admin login, password change, profile
+│   │   │   ├── branch.service.js   # Add, rename, close and compare branches; who may use them
 │   │   │   ├── staff.service.js    # Staff CRUD, PIN login, profile
 │   │   │   ├── analytics.service.js# Dual-write (MongoDB + CSV), traffic stats, Firebase cross-ref,
 │   │   │   │                       # staff performance metrics aggregation
@@ -247,6 +261,7 @@ queueless/
 │   │   │   └── index.js            # /announcement, /appointments — public reads/posts
 │   │   ├── middleware/
 │   │   │   ├── auth.js             # JWT verification, role + service claim extraction
+│   │   │   ├── branch.js           # Settles the branch of a request
 │   │   │   ├── validate.js         # Joi request body validation
 │   │   │   └── errorHandler.js     # Centralised error responses
 │   │   ├── utils/asyncHandler.js
@@ -265,6 +280,7 @@ queueless/
 │   │   │   ├── BookAppointment.jsx # Appointment booking form (/book)
 │   │   │   ├── MyToken.jsx         # Live token tracking, proactive push at pos 2 & 1,
 │   │   │   │                       # re-queue button, group badge, confetti, QR code
+│   │   │   ├── SelfService.jsx     # Customer kiosk with printed tickets (/self-service)
 │   │   │   ├── Lookup.jsx          # Recover token by ID or device storage
 │   │   │   ├── Feedback.jsx        # Star rating + comment after served
 │   │   │   ├── TokenHistory.jsx    # All tokens taken on this device
@@ -274,8 +290,10 @@ queueless/
 │   │   │   │                       # token lookup, notes, staffUsername attribution
 │   │   │   ├── AdminAnalytics.jsx  # Heatmap, bar chart, staff performance table, CSV export
 │   │   │   ├── AdminReport.jsx     # Traffic heatmap, hourly bar chart, AI suggestions
+│   │   │   ├── AdminTraining.jsx   # Retraining status: cluster, data, runs, model
 │   │   │   ├── AdminAppointments.jsx # Appointment list with confirm/cancel
 │   │   │   ├── AdminStaff.jsx      # Create/remove staff, live presence, PIN
+│   │   │   ├── AdminBranches.jsx   # Branches side by side, add and close
 │   │   │   ├── AdminManage.jsx     # Multi-admin account management (up to 10)
 │   │   │   ├── AdminFeedback.jsx   # Customer ratings, record verbal feedback
 │   │   │   ├── AdminSetup.jsx      # Org name, industry, display message, SLA, auto-reset time
@@ -306,6 +324,7 @@ queueless/
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
 │   │   ├── index.css               # Tailwind theme (colours, fonts, radii) and shared classes
 │   │   ├── i18n/ur.js              # Urdu text for the customer pages
+│   │   ├── utils/branch.js         # Which branch this tab shows
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
 │   ├── vite.config.js
@@ -343,6 +362,7 @@ queueless/
 │   ├── backend-ci.yml              # Jest tests on every push
 │   ├── frontend-ci.yml             # Vite build verification
 │   ├── analytics-ci.yml            # Python pipeline smoke test
+│   ├── model-retraining.yml        # Weekly retraining on real visits, proposed as a pull request
 │   └── firebase-rules.yml          # Deploy RTDB rules on rules file change
 │
 ├── render.yaml                     # Render blueprint (build + start + env schema)
@@ -356,7 +376,7 @@ queueless/
 backend/src/
 ├── ai/                  # AIProvider abstraction (grounded + LLM), RAG retrieval, assistant + conversation services
 ├── events/              # Application-wide event bus + subscriber registration
-├── services/            # queueAdmin, prediction, messaging, notification, share, upload, audit services
+├── services/            # queueAdmin, prediction, training, messaging, notification, share, upload, audit services
 ├── controllers/         # assistant, messaging, notification, share, upload controllers
 ├── routes/              # assistant, messaging, share, upload routes
 ├── config/roles.js      # RBAC role hierarchy
@@ -369,6 +389,7 @@ frontend/src/
 └── hooks/useQueues.js · utils/queueRegistry.js   # Custom-queue resolution
 
 analytics/models/train_predictor.py   # Typical visits, arrivals and limits → predictions.json
+analytics/models/retrain.py           # Weekly retraining: replaces the live model only with a better one
 ```
 
 ---
@@ -439,6 +460,7 @@ analytics/models/train_predictor.py   # Typical visits, arrivals and limits → 
 | Notifications | `GET /notifications`, `PUT /notifications/:id/read`, `PUT /notifications/read-all` | admin / staff |
 | Sharing | `POST/GET /shares`, `DELETE /shares/:id`, `GET /share/:id` (public capability) | admin / staff |
 | Shared files | `POST/GET /uploads`, `GET /uploads/:id`, `DELETE /uploads/:id` | admin / staff |
+| Model training | `GET /admin/training` | admin |
 | RBAC + audit | `POST /admin/admins` (role), `PUT /admin/admins/:username/role` (superadmin), `GET /admin/audit` | admin / superadmin |
 
 Message, notification, and file **content is served only via the JWT API**; the Realtime Database holds only **content-free signal nodes** (`signals/messages`, `signals/notifications`) that clients subscribe to for real-time refresh — no Firebase Auth required.
@@ -552,6 +574,10 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
+| [v2.0.0](docs/releases/v2.0.0.md) | **Atlas** | Reach | Several branches in one installation, each with its own queues, staff and reports; branch choice for customers, branch access per admin, all branches side by side |
+| [v1.9.5](docs/releases/v1.9.5.md) | **Vega** | Reception | Hours per weekday, holidays, questions before a token, and a customer kiosk with printed tickets |
+| [v1.9.0](docs/releases/v1.9.0.md) | **Cygnus** | Tuning | A Model training page for admins: database cluster health, progress towards the next retraining, the weekly runs and the model in use |
+| [v1.8.5](docs/releases/v1.8.5.md) | **Lyra** | Grid | Express 5, Nodemailer 11, MongoDB 8 driver, Tailwind CSS 4 and Firebase 13, and a weekly workflow that retrains the forecast on real visits |
 | [v1.8.0](docs/releases/v1.8.0.md) | **Kepler** | Orbit | Several desks on one line, a way back after a missed call, fair turns for priority customers, enforced opening hours and capacity |
 | [v1.7.0](docs/releases/v1.7.0.md) | **Helios** | Voice | Spoken calls on the wall display, Urdu customer pages, running late without losing your number, daily summary email |
 | [v1.6.5](docs/releases/v1.6.5.md) | **Sirius** | Clarity | Private ticket data, steady forecasts on the last 28 days, zero known vulnerabilities, one full-width frame for every page |
@@ -571,7 +597,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **147 tests** (Jest + Supertest) covering the
+The backend ships **204 tests** (Jest + Supertest) covering the
 queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
@@ -582,7 +608,8 @@ cd backend && npm test
 
 The frontend gate is the production build (`npm run build`); UI flows are
 verified manually in **both light and dark mode**. The analytics pipeline
-has a CI smoke test (`python run_pipeline.py --days 5 --skip-charts`).
+has a CI smoke test and 17 tests for the retraining rules
+(`python -m unittest discover -s tests`).
 See [docs/Development.md](docs/Development.md).
 
 ## 🛡️ Security

@@ -74,7 +74,10 @@ describe('the public board', () => {
       if (v && typeof v === 'object') walk(v, `${at}/${k}`);
     });
     walk(rules, '');
-    expect(open.sort()).toEqual(['read /queue/announcement', 'read /queue/board', 'read /queue/state', 'read /signals']);
+    expect(open.sort()).toEqual([
+      ...['/branches/$branch/queue', '/queue'].flatMap(q => ['announcement', 'board', 'state'].map(part => `read ${q}/${part}`)),
+      'read /signals',
+    ]);
   });
 });
 
@@ -92,6 +95,7 @@ describe('ticket links', () => {
 
   test('ids and typed values are kept out of the request log', () => {
     expect(redactUrl('/api/v1/tokens/3f2a7c1e-9b1d-4c55-8a55-0c9d3e1f2a7b/requeue?email=a@b.c')).toBe('/api/v1/tokens/:id/requeue');
+    expect(redactUrl('/api/v1/tokens/3f2a7c1e-9b1d-4c55-8a55-0c9d3e1f2a7b_karachi-clifton/late')).toBe('/api/v1/tokens/:id/late');
     expect(redactUrl(`/api/v1/share/${'ab'.repeat(16)}`)).toBe('/api/v1/share/:id');
   });
 

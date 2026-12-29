@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.8.0", ... }
+curl https://<backend>/                  # → { version: "2.0.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -40,6 +40,23 @@ API while the live connection is down, so the queue keeps working.
 The public board is built when the backend starts. Redeploy or restart the
 backend, then deploy the database rules.
 
+## Another branch does not update live
+
+The database rules are older than v2.0.0 and do not open `branches/<id>/queue`
+for reading. Deploy them: `cd firebase && firebase deploy --only database`. The
+pages keep asking the API meanwhile, only more slowly.
+
+## A screen shows the wrong branch
+
+Each device remembers its last branch. Open the address with the branch in it,
+such as `/display?branch=karachi-clifton`, or change it at the top of a customer
+page.
+
+## "Your branch is closed"
+
+An admin closed the branch this person works in. Reopen it under **Branches**, or
+switch the account to another branch on the **Staff** page after reopening.
+
 ## The display board does not speak
 
 Browsers stay silent until someone touches the page, so click the screen once
@@ -53,7 +70,15 @@ The page shows why. **Closed** means it is outside the opening hours of that
 queue, **Full** means its capacity is reached, and **No more today** means the
 people waiting already fill the time until closing. Change the hours and the
 capacity under **Queues**, and the last rule under **Settings**. Hours use
-Pakistan time.
+Pakistan time. On a holiday every counter is closed, unless its queue is set to
+stay open. The holidays are under **Settings**.
+
+## The kiosk ticket is cut off or opens a print window
+
+Pick the same paper width in the kiosk link and in the printer's own settings,
+and set the printer's margins to none. The window goes away when Chrome is
+started with `--kiosk-printing`. See
+[the admin guide](AdminGuide.md#customer-kiosk-self-service).
 
 ## "Choose the desk that is calling"
 
@@ -72,6 +97,25 @@ same day.
 
 From v1.6.5 the backend only reads files with `schemaVersion: 2`. Retrain with
 `python models/train_predictor.py`.
+
+## The weekly retraining does nothing
+
+Open **Model training** in the admin portal. It shows which part is missing.
+For the details, open **Actions > Model Retraining** on GitHub and read the
+summary of the run.
+
+- *TRAINING_KEY or BACKEND_URL is not set*: add the secret and the variable.
+- *The backend refused the key*: the value on Render and on GitHub differs.
+- *The backend has no training export*: `TRAINING_KEY` or `MONGO_URI` is missing on
+  Render, or the backend is older than v2.0.0.
+- *The backend or its database did not answer*: open the backend's address in a
+  browser, then look at **Database cluster** on the Model training page.
+- *Training needs 100 over 5 days*: there are too few finished visits so far.
+  Visits that auto mode closed do not count.
+- *Could not open the pull request*: allow it under **Settings > Actions >
+  General > Workflow permissions**.
+
+The setup is in [Deployment](Deployment.md#weekly-retraining).
 
 ## npm / vite fails with `Cannot find module 'D:\...\vite.js'` on Windows
 

@@ -5,14 +5,16 @@ const KEY = 'queueless.theme';
 
 export function ThemeProvider({ children }) {
   const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem(KEY);
-    if (saved) return saved === 'dark';
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (saved) return saved === 'dark';
+    } catch { /* storage blocked */ }
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem(KEY, dark ? 'dark' : 'light');
+    try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch { /* storage blocked */ }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#10161B' : '#E4E9ED');
   }, [dark]);
 

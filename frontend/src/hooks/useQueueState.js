@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { db, ref, onValue } from '../firebase.js';
 import { apiTokenStatus } from '../services/api.js';
+import { branchPath } from '../utils/branch.js';
 
 const CONNECT_TIMEOUT_MS = 6000;
 
@@ -28,12 +29,12 @@ export function useQueueState() {
     );
 
     const unsubs = [
-      onValue(ref(db, 'queue/state'), (snap) => {
+      onValue(ref(db, branchPath('queue/state')), (snap) => {
         clearTimeout(timer);
         setData(d => ({ ...d, state: snap.val(), loading: false, error: null }));
       }, fail),
-      onValue(ref(db, 'queue/board'), (snap) => setData(d => ({ ...d, tokens: withKeys(snap.val()) })), fail),
-      onValue(ref(db, 'queue/announcement'), (snap) => setData(d => ({ ...d, announcement: snap.val() })), () => {}),
+      onValue(ref(db, branchPath('queue/board')), (snap) => setData(d => ({ ...d, tokens: withKeys(snap.val()) })), fail),
+      onValue(ref(db, branchPath('queue/announcement')), (snap) => setData(d => ({ ...d, announcement: snap.val() })), () => {}),
     ];
 
     return () => { clearTimeout(timer); unsubs.forEach(fn => fn()); };
@@ -67,7 +68,7 @@ export function useTokenLive(tokenId) {
 
     let unsub = () => {};
     if (number === undefined) load();
-    else unsub = onValue(ref(db, `queue/board/n${number}`), () => { live = true; load(); }, () => { live = false; });
+    else unsub = onValue(ref(db, branchPath(`queue/board/n${number}`)), () => { live = true; load(); }, () => { live = false; });
 
     // Every 10 seconds without live updates, and once a minute as a safety net.
     const poll = setInterval(() => { ticks += 1; if (!live || ticks % 6 === 0) load(); }, 10_000);

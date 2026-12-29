@@ -4,6 +4,118 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v2.0.0 — Atlas
+
+Codename **Atlas** · _Reach_. One installation can now run several branches.
+
+### 🏢 Branches
+
+- Each branch has its own queues, settings, display board, bookings, feedback, staff and reports.
+- **Branches** in the admin portal shows today's figures of all of them side by side. Add, rename, close or reopen one there.
+- A new branch can copy the counters, hours, questions and rules of another.
+- An installation with one branch looks and works as before.
+
+### 👥 People
+
+- Staff work in one branch and can be moved to another.
+- An admin can be limited to some branches. The server enforces it on every request.
+- Accounts, messages, shared files, the audit log and the forecast model stay shared.
+
+### 📱 Customers
+
+- Customers choose their branch once and can change it at the top of the page.
+- A token's link and code open the right branch by themselves.
+- Links and codes for the kiosk and the home page name their branch.
+- The customer pages also work in a browser that blocks storage.
+
+### 🧠 Training without database access
+
+- The weekly retraining asks the backend for its data, so MongoDB can stay closed to everyone else.
+- It gets visit times and counters only. The new `TRAINING_KEY` opens nothing else.
+
+### 🧪 Tests
+
+- The backend has 204 tests, and the training scripts have 17.
+
+---
+
+## QueueLess v1.9.5 — Vega
+
+Codename **Vega** · _Reception_. The front desk runs itself: visitors take a printed token at the entrance, and counters keep their own week.
+
+### 🎟️ Customer kiosk
+
+- A new full-screen page at `/self-service` with large buttons, in English and Urdu.
+- Tickets print on 80 or 58 mm receipt paper, with a code to follow the line on a phone.
+- It starts over on its own, and no ticket is kept on the device.
+
+### 🕘 Opening hours
+
+- A queue can have other hours on some weekdays, or be closed on them.
+- Holidays close every counter at once. An emergency counter stays open.
+- A visit can no longer be booked for a time when the counter is closed.
+
+### ❓ Questions
+
+- A queue can ask up to five questions before it gives out a token or a booking.
+- Staff see the answers next to the number. The public board and the analytics database never get them.
+
+### 🧪 Tests
+
+- The backend has 180 tests. One compares the opening rules of the pages with those of the server.
+
+---
+
+## QueueLess v1.9.0 — Cygnus
+
+Codename **Cygnus** · _Tuning_. Admins can see how the forecast learns, without opening GitHub or Atlas.
+
+### 🧠 Model training page
+
+- A row of four states: the database cluster, the visits to learn from, the last training run and the model in use.
+- Three bars show how close the visits are to the next retraining.
+- The steps of the last weekly run, the earlier runs and the time of the next one.
+- A notice links to a better model that waits for a decision.
+- When MongoDB or GitHub does not answer, the rest of the page still works.
+
+### ⚙️ Settings
+
+- `TRAINING_REPO` names the repository whose runs are shown. The default fits this repository.
+
+### 🧪 Tests
+
+- The backend has 167 tests. The new ones also check that the page, the training scripts and the workflow follow the same rules.
+
+---
+
+## QueueLess v1.8.5 — Lyra
+
+Codename **Lyra** · _Grid_. Five packages move to their new major versions, and the forecast can learn from real visits every week.
+
+### ⬆️ Dependencies
+
+- Backend: Express 5.3, Nodemailer 11.1 and the MongoDB 8 driver. It needs Node 22.24 or newer.
+- Frontend: Tailwind CSS 4.3 and Firebase 13.5. Building it needs Node 24.12 or newer.
+- The pages look the same as before. Defaults that Tailwind 4 changed are set back.
+- `npm audit` reports nothing in either package.
+
+### 🧠 Weekly retraining
+
+- A GitHub Actions workflow trains a new model on the real visits in MongoDB every Monday, or by hand.
+- The new model has to be at least 1% closer than the live one on the newest visits. Then it is proposed as a pull request.
+- Visits that auto mode closed are left out. Events never leave the runner, and staff names are never fetched.
+
+### 🐛 Fixed
+
+- A request without a body gets a normal answer under Express 5 instead of a server error.
+- A failed start, such as a port already in use, is reported and stops the server.
+
+### 🧪 Tests
+
+- The backend has 148 tests, and the retraining rules have 12 of their own.
+
+---
+
 ## QueueLess v1.8.0 — Kepler
 
 Codename **Kepler** · _Orbit_. Several desks share one line, people who missed their call can come back, priority customers can take turns, and closed or full counters stop giving out tokens.

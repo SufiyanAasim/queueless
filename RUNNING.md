@@ -184,6 +184,8 @@ python models/train_predictor.py
 # → analytics/models/predictions.json  (the backend uses live figures alone if absent)
 ```
 
+The deployed model is retrained every week by GitHub Actions once the database secret is set. See [docs/Deployment.md](docs/Deployment.md#weekly-retraining).
+
 ### What gets generated
 
 | Output | Path |

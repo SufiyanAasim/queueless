@@ -1,13 +1,12 @@
 # Roadmap
 
-Planned direction after **v1.8.0 "Kepler"**. Order and scope may change;
+Planned direction after **v2.0.0 "Atlas"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
 
 - **LAN QR codes** — display-board QR codes that encode the LAN IP
   automatically (base LAN access shipped in Cosmos).
-- **Opening hours per weekday** — with closed days and holidays.
 - **Per-queue analytics depth** — day/week/month trend views per counter,
   exportable per-queue reports.
 - **Notification preferences** — per-user mute/category controls in the
@@ -17,8 +16,9 @@ items graduate into GitHub milestones when work begins.
 
 - **PWA / offline resilience** — installable app, offline token view,
   reconnect handling for spotty networks.
-- **Multi-organisation support** — one deployment serving multiple
-  branches/orgs with isolated queues, staff, and analytics.
+- **Multi-organisation support** — separate organisations in one deployment,
+  each with its own accounts and branches.
+- **A forecast per branch** — once a branch has enough visits of its own.
 - **Deeper ML** — arrival forecasting surfaced on the dashboard,
   anomaly alerts wired into the Notification Center.
 - **More languages** — further packs beside Urdu for customer-facing
@@ -34,6 +34,13 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Several branches with their own queues, staff and reports (Atlas)
+- ✅ Hours per weekday, holidays, questions before a token and a customer
+  kiosk (Vega)
+- ✅ Model training page: cluster health, data progress and weekly runs
+  (Cygnus)
+- ✅ Major dependency upgrades and weekly model retraining on real visits
+  (Lyra)
 - ✅ Several desks on one line, missed calls, fair turns, opening hours and
   capacity, usual busy hours (Kepler)
 - ✅ Voice calls, Urdu customer pages, running late, daily summary email

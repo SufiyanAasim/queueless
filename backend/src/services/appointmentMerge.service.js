@@ -1,4 +1,5 @@
 const { refs } = require('../config/firebase');
+const { forEachBranch } = require('./branch.service');
 const queueService = require('./queue.service');
 const analytics = require('./analytics.service');
 const { localDate, localTime } = require('../utils/localTime');
@@ -35,6 +36,7 @@ async function mergeTick() {
           priority: 'priority',
           patientName: appt.name || null,
           booked: true,
+          answered: appt.answers || null,
         });
         await refs.appointment(appt.id).update({ tokenId: token.id, mergedAt: Date.now() });
         analytics.logEvent({
@@ -57,8 +59,9 @@ async function mergeTick() {
 
 function startAppointmentMerge() {
   if (timer) return;
-  timer = setInterval(mergeTick, INTERVAL_MS);
-  mergeTick();
+  const mergeAll = () => forEachBranch(mergeTick).catch(err => console.error('[appointmentMerge]', err.message));
+  timer = setInterval(mergeAll, INTERVAL_MS);
+  mergeAll();
   console.log('[appointmentMerge] Appointment merge service started (checks every minute).');
 }
 
