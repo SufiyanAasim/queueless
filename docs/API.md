@@ -89,6 +89,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | GET | `/admin/analytics/staff` | Per-staff performance (Mongo aggregation) |
 | GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
+| GET | `/admin/training` | Retraining status: `{model, cluster, visits, pipeline}`. Each part has its own `state`, so one that is down does not hide the others |
 | GET | `/admin/audit` | Append-only audit log (last 200) |
 
 ## Accounts & RBAC

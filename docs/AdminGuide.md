@@ -58,9 +58,22 @@ Includes Smart Staffing recommendations, staff performance, predictive
 insights (trained ML with heuristic fallback), and the enriched CSV export
 (token numbers, serving counter, organisation name).
 
-The forecast's model can be retrained on your own visits every week. A better
-model arrives as a pull request on GitHub, and merging it puts it to work. See
-[Weekly retraining](Deployment.md#weekly-retraining) for the setup.
+## Model training (`/admin/training`)
+
+The forecast can learn from your own visits every week. This page shows how far
+that is:
+
+- **Database cluster**: whether MongoDB answers, how fast, and how much it holds.
+- **Visits to learn from**: three bars show what is still missing. Training
+  needs 100 finished visits over 5 days, and 30 that the live model has not
+  seen. Visits closed by auto mode do not count.
+- **Last training run**: how it ended, step by step, with the earlier runs and
+  the time of the next one.
+- **Model in use**: sample data, or your own visits.
+
+When a better model is found, a notice links to its pull request on GitHub.
+Merging it puts the model to work. The page only reads: runs are started on
+GitHub. See [Weekly retraining](Deployment.md#weekly-retraining) for the setup.
 
 ## Team & accounts
 

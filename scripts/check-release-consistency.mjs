@@ -21,6 +21,7 @@ const releases = [
   { version: '1.7.0', codename: 'Helios', milestone: 'Voice' },
   { version: '1.8.0', codename: 'Kepler', milestone: 'Orbit' },
   { version: '1.8.5', codename: 'Lyra', milestone: 'Grid' },
+  { version: '1.9.0', codename: 'Cygnus', milestone: 'Tuning' },
 ];
 
 const current = releases.at(-1);

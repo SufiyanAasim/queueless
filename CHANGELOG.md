@@ -4,6 +4,28 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v1.9.0 — Cygnus
+
+Codename **Cygnus** · _Tuning_. Admins can see how the forecast learns, without opening GitHub or Atlas.
+
+### 🧠 Model training page
+
+- A row of four states: the database cluster, the visits to learn from, the last training run and the model in use.
+- Three bars show how close the visits are to the next retraining.
+- The steps of the last weekly run, the earlier runs and the time of the next one.
+- A notice links to a better model that waits for a decision.
+- When MongoDB or GitHub does not answer, the rest of the page still works.
+
+### ⚙️ Settings
+
+- `TRAINING_REPO` names the repository whose runs are shown. The default fits this repository.
+
+### 🧪 Tests
+
+- The backend has 167 tests. The new ones also check that the page, the training scripts and the workflow follow the same rules.
+
+---
+
 ## QueueLess v1.8.5 — Lyra
 
 Codename **Lyra** · _Grid_. Five packages move to their new major versions, and the forecast can learn from real visits every week.

@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.8.5", ... }
+curl https://<backend>/                  # → { version: "1.9.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -75,7 +75,9 @@ From v1.6.5 the backend only reads files with `schemaVersion: 2`. Retrain with
 
 ## The weekly retraining does nothing
 
-Open **Actions > Model Retraining** on GitHub and read the summary of the run.
+Open **Model training** in the admin portal. It shows which part is missing.
+For the details, open **Actions > Model Retraining** on GitHub and read the
+summary of the run.
 
 - *ANALYTICS_MONGO_URI is not set*: add the secret.
 - *Could not read the events from MongoDB*: check the user's password, its read

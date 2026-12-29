@@ -43,8 +43,8 @@ PRs get preview URLs.
 The production backend image is published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/sufiyanaasim/queueless:v1.8.5
-docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.8.5
+docker pull ghcr.io/sufiyanaasim/queueless:v1.9.0
+docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.9.0
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the
@@ -95,6 +95,15 @@ It changes nothing while there are fewer than 100 finished visits over 5 days,
 or fewer than 30 visits since the live model was trained. Visits that auto mode
 closed are left out, and the run fails if the data looks broken.
 
+What to set where:
+
+| Where | What | Needed for |
+|-------|------|------------|
+| MongoDB Atlas | A read-only database user, and network access for GitHub | Training |
+| GitHub | The secret `ANALYTICS_MONGO_URI`, and the pull request permission | Training |
+| Render | `MONGO_URI` (already there when `ANALYTICS_SINK=mongo`). `TRAINING_REPO` only in a fork | Saving visits, the Model training page |
+| Vercel | Nothing new | |
+
 Setup, once:
 
 1. The backend must have `MONGO_URI` set, so that events reach MongoDB.
@@ -138,6 +147,7 @@ typical visit lengths, visit counts and busy hours.
 | `MONGO_DB` | backend | — | queueless | Atlas database |
 | `MONGO_COLLECTION` | backend | — | queue_events | Analytics event collection |
 | `MONGO_TOKENS_COLLECTION` | backend | — | tokens | Token lifecycle mirror |
+| `TRAINING_REPO` | backend | — | SufiyanAasim/queueless | Public repository whose retraining runs the admin page shows (blank hides them) |
 | `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` | backend | — | — | Token emails and the daily summary (blank host = disabled) |
 | `SMTP_PORT` / `SMTP_FROM` | backend | — | 587 / noreply@queueless.app | Email delivery settings |
 | `FRONTEND_URL` | backend | — | http://localhost:5173 | Links in emails/shares |

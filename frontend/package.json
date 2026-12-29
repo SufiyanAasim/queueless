@@ -1,6 +1,6 @@
 {
   "name": "queueless-frontend",
-  "version": "1.8.5",
+  "version": "1.9.0",
   "description": "QueueLess - React frontend. Owner: Muhammad Sufiyan Aasim (Frontend Module).",
   "private": true,
   "type": "module",

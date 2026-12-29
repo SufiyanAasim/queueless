@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned direction after **v1.8.5 "Lyra"**. Order and scope may change;
+Planned direction after **v1.9.0 "Cygnus"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
@@ -34,6 +34,8 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Model training page: cluster health, data progress and weekly runs
+  (Cygnus)
 - ✅ Major dependency upgrades and weekly model retraining on real visits
   (Lyra)
 - ✅ Several desks on one line, missed calls, fair turns, opening hours and
