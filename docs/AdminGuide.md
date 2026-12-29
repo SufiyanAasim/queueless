@@ -50,6 +50,35 @@ Capacity and working hours are enforced: customers cannot take a token at a
 full or closed counter. Priority customers are let in when it is full, and
 confirmed bookings always are. Hours use Pakistan time.
 
+**Hours that differ by day.** Choose **Set different hours for some days** and
+give a weekday its own times, or close it. A night shift such as 20:00 to 02:00
+belongs to the day it begins on.
+
+**Questions for the customer.** A queue can ask up to five: a short answer, one
+choice from a list, or yes or no. Staff see the answers next to the number. They
+are not copied to the analytics database, and they go when the queue is cleared.
+Answers given with a booking stay with that booking.
+
+## Holidays (`/admin/setup`)
+
+Add the days you are closed. Nobody can take a token or book a visit then, and
+the customer pages say why. The built-in Emergency counter stays open, and so
+does any queue with **Open on holidays too**. Past days are removed the next
+time you save the settings.
+
+## Customer kiosk (`/self-service`)
+
+A screen at the entrance where visitors touch a service and get a ticket. Under
+**Settings > Customer kiosk**, choose the paper and open the link on the device.
+
+- It starts over after 45 seconds without a touch, and 15 seconds after a
+  ticket. No ticket is kept on the device.
+- To print without a dialog, make the receipt printer the default and start
+  Chrome like this, with your own address:
+  `chrome --kiosk --kiosk-printing "https://your-site/self-service?paper=80"`
+- One network address can take 10 tokens a minute. Phones on the same Wi-Fi
+  count too.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /

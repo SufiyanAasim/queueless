@@ -28,6 +28,7 @@ own visits.
 - **Refer to another counter →** — e.g. OPD doctor sends a patient to the
   Eye Specialist. The token keeps its number, joins the destination queue
   with priority, and never auto-expires mid-transfer.
+- If your counter asks questions, the answers are shown with the customer.
 - Add a note to the current token. Only staff and admins can see it.
 - A banner warns when priority customers are waiting at other counters.
 

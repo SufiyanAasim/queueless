@@ -4,6 +4,33 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v1.9.5 — Vega
+
+Codename **Vega** · _Reception_. The front desk runs itself: visitors take a printed token at the entrance, and counters keep their own week.
+
+### 🎟️ Customer kiosk
+
+- A new full-screen page at `/self-service` with large buttons, in English and Urdu.
+- Tickets print on 80 or 58 mm receipt paper, with a code to follow the line on a phone.
+- It starts over on its own, and no ticket is kept on the device.
+
+### 🕘 Opening hours
+
+- A queue can have other hours on some weekdays, or be closed on them.
+- Holidays close every counter at once. An emergency counter stays open.
+- A visit can no longer be booked for a time when the counter is closed.
+
+### ❓ Questions
+
+- A queue can ask up to five questions before it gives out a token or a booking.
+- Staff see the answers next to the number. The public board and the analytics database never get them.
+
+### 🧪 Tests
+
+- The backend has 180 tests. One compares the opening rules of the pages with those of the server.
+
+---
+
 ## QueueLess v1.9.0 — Cygnus
 
 Codename **Cygnus** · _Tuning_. Admins can see how the forecast learns, without opening GitHub or Atlas.

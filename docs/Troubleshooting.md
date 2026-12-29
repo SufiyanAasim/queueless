@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.9.0", ... }
+curl https://<backend>/                  # → { version: "1.9.5", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -53,7 +53,15 @@ The page shows why. **Closed** means it is outside the opening hours of that
 queue, **Full** means its capacity is reached, and **No more today** means the
 people waiting already fill the time until closing. Change the hours and the
 capacity under **Queues**, and the last rule under **Settings**. Hours use
-Pakistan time.
+Pakistan time. On a holiday every counter is closed, unless its queue is set to
+stay open. The holidays are under **Settings**.
+
+## The kiosk ticket is cut off or opens a print window
+
+Pick the same paper width in the kiosk link and in the printer's own settings,
+and set the printer's margins to none. The window goes away when Chrome is
+started with `--kiosk-printing`. See
+[the admin guide](AdminGuide.md#customer-kiosk-self-service).
 
 ## "Choose the desk that is calling"
 

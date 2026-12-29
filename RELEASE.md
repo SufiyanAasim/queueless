@@ -4,7 +4,7 @@ How QueueLess versions, names, tags, and ships releases.
 
 ## Semantic versioning
 
-`MAJOR.MINOR.PATCH` — e.g. `1.9.0`
+`MAJOR.MINOR.PATCH` — e.g. `1.9.5`
 
 | Part  | Bump when |
 |-------|-----------|
@@ -38,26 +38,27 @@ Format: **vX.Y.Z · Codename — Milestone**
 | v1.8.0  | Kepler   | Orbit     |
 | v1.8.5  | Lyra     | Grid      |
 | v1.9.0  | Cygnus   | Tuning    |
+| v1.9.5  | Vega     | Reception |
 
 > **Release status:** v1.0.0 Nova is designated as a pre-release.
 
-Reserved future codenames: Atlas, Vega.
+Reserved future codename: Atlas.
 
 Display format for release titles:
 
 ```
-🚀 QueueLess v1.9.0
-Codename: Cygnus — Tuning
+🚀 QueueLess v1.9.5
+Codename: Vega — Reception
 ```
 
 ## Git tags
 
-Signed annotated tags in the form `vX.Y.Z` only (`v1.9.0`). Never `latest`,
+Signed annotated tags in the form `vX.Y.Z` only (`v1.9.5`). Never `latest`,
 `release1`, `vFinal`, or build-suffixed tags.
 
 ```bash
-git tag -s v1.9.0 -m "QueueLess v1.9.0 — Cygnus (Tuning)"
-git push origin v1.9.0
+git tag -s v1.9.5 -m "QueueLess v1.9.5 — Vega (Reception)"
+git push origin v1.9.5
 ```
 
 ## Branch strategy

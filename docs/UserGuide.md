@@ -7,6 +7,7 @@ No app install — everything runs in the browser.
 1. Pick a service — each card shows the live waiting count and estimated
    wait (computed from real observed service times, not a fixed number).
    A counter can also show **Closed**, **Full** or **No more today**.
+   Some counters ask a few short questions first.
 2. Optionally: your name, priority request (elderly / medical / VIP),
    group size (1–5), and an email for a tracking link.
 3. Tap **Issue my token** — you get a token number instantly.
@@ -37,6 +38,7 @@ Tap **اردو** in the header to read every customer page in Urdu, and
 |--------|---------|
 | `/` | Home, usual busy hours, and a QR code to join the queue |
 | `/book` | Pre-book an appointment (auto-converts to a priority token at slot time) |
+| `/self-service` | Kiosk at the entrance: touch a service, take the printed ticket |
 | `/lookup` | Recover a token by ID |
 | `/history` | Every token taken on this device |
 | `/display` | TV display board (now serving, per counter) |

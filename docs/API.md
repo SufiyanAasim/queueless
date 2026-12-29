@@ -20,12 +20,12 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}`. 423 with code `HOURS`, `FULL` or `CLOSING` when the counter gives out no tokens |
+| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?, answers?}`, where `answers` maps a question's id to the answer. 400 with code `ANSWERS` when one is missing or wrong. 423 with code `HOURS`, `FULL` or `CLOSING` when the counter gives out no tokens |
 | GET | `/tokens/:id` | public | Live status: position, ETA, queue state. Never the name or the note |
 | POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h, once per ticket) |
 | POST | `/tokens/:id/late` | public (rate-limited 60/min) | Let up to three waiting people go first → `{passed, token}` (twice per ticket, 409 when nobody is behind) |
 | POST | `/tokens/:id/back` | public (rate-limited 60/min) | Return after a missed call with the same number → `{token}` (within 30 min, once per ticket) |
-| POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot}` |
+| POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot, answers?}`. 400 when the counter is closed at that time |
 | POST | `/feedback` | public | Rate a served token `{tokenId, rating, comment?}` |
 
 ## Auth
@@ -61,7 +61,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 |--------|----------|-------------|
 | GET | `/admin/queues` | List (incl. archived) |
 | GET | `/admin/queues/overview` | Live cards: waiting, serving, est. wait |
-| POST | `/admin/queues` | Create `{label, prefix?, capacity?, avgServiceSeconds?, workingHours?}` |
+| POST | `/admin/queues` | Create `{label, prefix?, capacity?, avgServiceSeconds?, workingHours?, openOnHolidays?, questions?}`. `workingHours` is `{open, close, days?}`, and `days` holds exceptions such as `{fri: {open, close}, sun: {closed: true}}`. A question is `{label, type, required?, options?}` with type `text`, `choice` or `yesno` |
 | GET/PUT | `/admin/queues/:id` | Fetch / edit |
 | PUT | `/admin/queues/:id/enabled` · `/archive` | Toggle / archive |
 | DELETE | `/admin/queues/:id` | Delete (blocked while active tokens exist) |
@@ -103,7 +103,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | PUT | `/admin/admins/:username/role` | superadmin | Change role |
 | DELETE | `/admin/admins/:username` | admin+ | Delete (superadmin protected) |
 | GET/PUT | `/admin/profile` · POST `/admin/change-password` | admin | Own account |
-| GET/PUT | `/admin/config` | admin | Org settings, including `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
+| GET/PUT | `/admin/config` | admin | Org settings, including `holidays` (`[{date, name?}]`, max 60), `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
 | POST | `/admin/summary/send` | admin | Email today's summary now |
 
 ## AI assistant (staff)
