@@ -13,16 +13,18 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/health` | public | Liveness probe |
-| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` |
+| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
 | GET | `/announcement` | public | Current broadcast banner |
 
 ## Tokens (customer)
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}` |
-| GET | `/tokens/:id` | public | Live status: position, ETA, queue state |
-| POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h) |
+| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}`. 423 with code `HOURS`, `FULL` or `CLOSING` when the counter gives out no tokens |
+| GET | `/tokens/:id` | public | Live status: position, ETA, queue state. Never the name or the note |
+| POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h, once per ticket) |
+| POST | `/tokens/:id/late` | public (rate-limited 60/min) | Let up to three waiting people go first → `{passed, token}` (twice per ticket, 409 when nobody is behind) |
+| POST | `/tokens/:id/back` | public (rate-limited 60/min) | Return after a missed call with the same number → `{token}` (within 30 min, once per ticket) |
 | POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot}` |
 | POST | `/feedback` | public | Rate a served token `{tokenId, rating, comment?}` |
 
@@ -39,9 +41,13 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/admin/queue` | Full live queue state |
-| POST | `/admin/queue/call-next` | `{service, staffUsername?}` |
+| POST | `/admin/queue/call-next` | `{service, staffUsername?, desk?}`. 409 `CHOOSE_DESK` when several desks are serving and none is named |
 | POST | `/admin/queue/call-next-priority` | Next priority token across services |
 | POST | `/admin/queue/skip/:tokenId` | Mark no-show |
+| POST | `/admin/queue/finish/:tokenId` | End a visit without calling anyone |
+| POST | `/admin/queue/recall/:tokenId` | Announce the number again |
+| POST | `/admin/queue/return/:tokenId` | Bring a missed token back as the next person |
+| PUT  | `/admin/staff/:username/desk` | `{desk}`, up to 12 letters or digits, or `null` |
 | POST | `/admin/queue/refer/:tokenId` | Transfer to another counter `{toService, reason?}` |
 | POST | `/admin/queue/pause` · `/resume` · `/reset` | Global queue control |
 | POST | `/admin/queue/pause-service` · `/resume-service` | `{service}` |
@@ -68,15 +74,18 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 |--------|----------|-------------|
 | GET | `/staff/queue` | Live queue state |
 | POST | `/staff/queue/call-next` | Call next for assigned service |
+| POST | `/staff/queue/finish/:tokenId` · `/recall/:tokenId` · `/return/:tokenId` | Finish, call again, bring back (own counter only) |
+| PUT | `/staff/desk` | `{desk}`: where this person sits |
 | POST | `/staff/queue/refer/:tokenId` | Transfer `{toService, reason?}` |
 | PUT | `/staff/queue/tokens/:tokenId/note` | Attach note |
+| POST | `/staff/presence` | Report being at the counter `{online}` |
 | GET/PUT | `/staff/profile` · POST `/staff/change-password` | Account |
 
 ## Analytics & ML (admin)
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/admin/analytics` | Traffic stats: peaks, distribution, trend, drop-off |
+| GET | `/admin/analytics` | Traffic stats for the last 28 days: peaks, distribution, trend, drop-off |
 | GET | `/admin/analytics/staff` | Per-staff performance (Mongo aggregation) |
 | GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
@@ -93,7 +102,8 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | PUT | `/admin/admins/:username/role` | superadmin | Change role |
 | DELETE | `/admin/admins/:username` | admin+ | Delete (superadmin protected) |
 | GET/PUT | `/admin/profile` · POST `/admin/change-password` | admin | Own account |
-| GET/PUT | `/admin/config` | admin | Org settings |
+| GET/PUT | `/admin/config` | admin | Org settings, including `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
+| POST | `/admin/summary/send` | admin | Email today's summary now |
 
 ## AI assistant (staff)
 

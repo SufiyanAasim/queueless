@@ -3,10 +3,10 @@
 ## `Route not found: GET /api/v1/admin/queues/overview` (or /audit, /conversations, /notifications, /uploads, /assistant)
 
 The deployed **backend is older than the frontend**. These routes exist
-from v1.4.5+; redeploy the Render backend. Verify with:
+from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/api/v1/           # → { version: "1.7.0", ... }
+curl https://<backend>/                  # → { version: "1.8.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -32,7 +32,46 @@ first request after idle takes ~30 s (cold start) — this is expected.
 
 `VITE_FIREBASE_DATABASE_URL` must match the console URL exactly (including
 region suffix). Also deploy the security rules:
-`cd firebase && firebase deploy --only database`.
+`cd firebase && firebase deploy --only database`. Screens fall back to the
+API while the live connection is down, so the queue keeps working.
+
+## Everyone sees an empty line after an upgrade to v1.6.5
+
+The public board is built when the backend starts. Redeploy or restart the
+backend, then deploy the database rules.
+
+## The display board does not speak
+
+Browsers stay silent until someone touches the page, so click the screen once
+after it loads. Voice calls use the voices installed on that device. Without
+an Urdu voice the board plays only the chime for Urdu calls. On Windows, look
+under Settings, Time & language, Speech for the voices you can add.
+
+## Customers cannot take a token at one counter
+
+The page shows why. **Closed** means it is outside the opening hours of that
+queue, **Full** means its capacity is reached, and **No more today** means the
+people waiting already fill the time until closing. Change the hours and the
+capacity under **Queues**, and the last rule under **Settings**. Hours use
+Pakistan time.
+
+## "Choose the desk that is calling"
+
+Several desks are serving at that counter, so a single **Call next** would not
+know whose visit to finish. Open the counter in Queue control and use the
+button next to the desk.
+
+## The daily summary does not arrive
+
+Settings shows a notice when the server has no `SMTP_HOST`. Otherwise use
+**Send today's now** to see the error. On free hosting the server sleeps when
+nobody uses it, and a summary due in that time goes out when it wakes on the
+same day.
+
+## The forecast ignores my `predictions.json`
+
+From v1.6.5 the backend only reads files with `schemaVersion: 2`. Retrain with
+`python models/train_predictor.py`.
 
 ## npm / vite fails with `Cannot find module 'D:\...\vite.js'` on Windows
 
@@ -46,15 +85,15 @@ node node_modules/jest/bin/jest.js --runInBand
 
 ## Analytics charts show services from a different Industry Type
 
-Fixed in v1.5.0 — charts filter to the current Industry Type / custom
+Fixed in v1.4.0 — charts filter to the current Industry Type / custom
 queues. If you still see stale entries, hard-refresh so the cached config
 (`localStorage.queueless.appConfig`) updates.
 
 ## Dark mode: unreadable text on dark cards
 
-Fixed in v1.7.0 via global overrides in `frontend/src/index.css`
-(`.dark .bg-ink [class*="text-paper"]`). If a new component regresses,
-follow the same pattern — never hardcode light text on `bg-ink`.
+Colours are variables in `frontend/src/index.css` that change with the theme.
+Use the named classes (`text-ink`, `text-graphite`, `bg-field`) and never a
+fixed light or dark colour, and a new component works in both.
 
 ## "Session expired" keeps appearing
 
@@ -63,7 +102,7 @@ backend `.env` if you need longer sessions.
 
 ## Tests fail locally
 
-Backend tests mock Firebase — no services needed. Ensure Node ≥ 20 and a
+Backend tests mock Firebase — no services needed. Ensure Node ≥ 20.19 and a
 clean `npm install`. Run verbosely: `npm test -- --verbose`.
 
 ## LAN device can't reach the app

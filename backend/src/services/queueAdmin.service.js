@@ -1,5 +1,5 @@
 /**
- * Queue management service (v1.4.0).
+ * Queue management service (v1.3.0).
  *
  * Lets administrators define their own queues/counters within an Industry Type
  * instead of being limited to the static industry profiles. Each queue's `key`
@@ -185,24 +185,61 @@ async function getQueueOverviewById(id) {
 
 /** Per-queue live snapshot for the management dashboard (cards). */
 async function getQueuesOverview() {
-  const [queues, active] = await Promise.all([
+  const [queues, active, stats] = await Promise.all([
     listQueues({ includeArchived: true }),
     queueService.getActiveQueue(),
+    require('./analytics.service').getTrafficStats(),
   ]);
-  const tokens = [...(active.waiting || []), ...Object.values(active.nowServing || {})];
 
   return queues.map(q => {
     const waiting = (active.waiting || []).filter(t => t.service === q.key);
     const serving = (active.nowServing || {})[q.key] || null;
-    const avg = q.avgServiceSeconds || 180;
+    const avg = q.avgServiceSeconds || stats.serviceTimes?.[q.key]?.seconds || stats.avgServiceSeconds;
     return {
       ...q,
+      configuredServiceSeconds: q.avgServiceSeconds || null,
       waitingCount: waiting.length,
       nowServing: serving ? serving.number : null,
-      estimatedWaitSeconds: waiting.length * avg,
-      atCapacity: q.capacity != null && waiting.length >= q.capacity,
+      desksServing: active.called.filter(t => t.service === q.key).length,
+      estimatedWaitSeconds: Math.round((waiting.length * avg) / queueService.desksAt(active.called, q.key)),
+      atCapacity: q.capacity > 0 && waiting.length >= q.capacity,
     };
   });
+}
+
+const ACRONYMS = { opd: 'OPD', ent: 'ENT' };
+const labelFromKey = (key) => ACRONYMS[key]
+  || String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+/**
+ * Live load of every counter in use: the queues an admin defined, plus any
+ * other counter with people at it (the built-in ones have no definition).
+ */
+async function getWorkload() {
+  const [overview, active, stats] = await Promise.all([
+    getQueuesOverview(),
+    queueService.getActiveQueue(),
+    require('./analytics.service').getTrafficStats(),
+  ]);
+  const defined = overview.filter(q => (q.enabled && !q.archived) || q.waitingCount > 0 || q.nowServing !== null);
+  const known = new Set(defined.map(q => q.key));
+  const serving = active.nowServing || {};
+  const others = new Set([...(active.waiting || []).map(t => t.service), ...Object.keys(serving)].filter(k => !known.has(k)));
+
+  return [...defined, ...[...others].map(key => {
+    const waitingCount = active.waiting.filter(t => t.service === key).length;
+    return {
+      key,
+      label: labelFromKey(key),
+      enabled: true,
+      waitingCount,
+      desksServing: active.called.filter(t => t.service === key).length,
+      nowServing: serving[key]?.number ?? null,
+      avgServiceSeconds: null,
+      estimatedWaitSeconds: Math.round((waitingCount * (stats.serviceTimes?.[key]?.seconds || stats.avgServiceSeconds)) / queueService.desksAt(active.called, key)),
+      atCapacity: false,
+    };
+  })];
 }
 
 module.exports = {
@@ -211,6 +248,7 @@ module.exports = {
   getActiveQueues,
   getQueuesOverview,
   getQueueOverviewById,
+  getWorkload,
   createQueue,
   updateQueue,
   setEnabled,

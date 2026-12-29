@@ -1,160 +1,100 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { refreshAppConfig } from '../hooks/useAppConfig.js';
 import { apiQueuesOverview, apiSetQueueEnabled, apiReorderQueues } from '../services/api.js';
-
-function fmtWait(seconds) {
-  if (!seconds || seconds <= 0) return '—';
-  const m = Math.round(seconds / 60);
-  return m < 60 ? `~${m}m` : `~${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
-function QueueCard({ q, index, total, onToggle, onMove, busyId }) {
-  const busy = busyId === q.id;
-  const statusBadge = q.archived
-    ? { text: 'Archived', cls: 'border-rule text-ash bg-cream' }
-    : q.enabled
-      ? { text: 'Active', cls: 'border-success/40 text-success bg-success/5' }
-      : { text: 'Disabled', cls: 'border-warn/40 text-warn bg-warn/5' };
-
-  return (
-    <div className={`border p-4 bg-paper ${q.archived ? 'border-rule opacity-70' : 'border-rule'}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-display text-xl truncate">{q.label}</h3>
-            <span className={`text-xs px-2 py-0.5 border ${statusBadge.cls}`}>{statusBadge.text}</span>
-            {q.atCapacity && <span className="text-xs px-2 py-0.5 border border-accent/40 text-accent bg-accent/5">At capacity</span>}
-          </div>
-          <div className="mt-1 text-xs text-graphite font-mono">key: {q.key}{q.prefix ? ` · ${q.prefix}` : ''}</div>
-        </div>
-        {!q.archived && (
-          <div className="flex flex-col gap-1 shrink-0">
-            <button onClick={() => onMove(index, -1)} disabled={index === 0 || busy} className="text-xs px-1.5 border border-rule text-graphite hover:border-ink disabled:opacity-30" title="Move up">↑</button>
-            <button onClick={() => onMove(index, 1)} disabled={index === total - 1 || busy} className="text-xs px-1.5 border border-rule text-graphite hover:border-ink disabled:opacity-30" title="Move down">↓</button>
-          </div>
-        )}
-      </div>
-
-      <div className="mt-4 grid grid-cols-3 gap-px bg-rule">
-        <div className="bg-paper p-2 text-center">
-          <div className="font-display text-2xl num">{q.waitingCount ?? 0}</div>
-          <div className="label text-[10px]">Waiting</div>
-        </div>
-        <div className="bg-paper p-2 text-center">
-          <div className="font-display text-2xl num text-accent">{q.nowServing != null ? String(q.nowServing).padStart(2, '0') : '—'}</div>
-          <div className="label text-[10px]">Serving</div>
-        </div>
-        <div className="bg-paper p-2 text-center">
-          <div className="font-display text-2xl num">{fmtWait(q.estimatedWaitSeconds)}</div>
-          <div className="label text-[10px]">Est. wait</div>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {!q.archived && (
-          <button onClick={() => onToggle(q)} disabled={busy} className="btn-secondary text-xs px-3 disabled:opacity-40">
-            {q.enabled ? 'Disable' : 'Enable'}
-          </button>
-        )}
-        <Link to={`/admin/queues/${q.id}`} className="btn-primary text-xs px-3">Manage →</Link>
-      </div>
-    </div>
-  );
-}
+import { apiError, formatMinutes } from '../utils/tokens.js';
+import QueueStatusChips, { queueCode } from '../components/QueueStatusChips.jsx';
+import { Empty, Icon, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 export default function AdminQueues() {
   const { user } = useAuth();
-  const [queues, setQueues] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState(null);
-  const [busyId, setBusyId] = useState(null);
+  const signedIn = Boolean(user);
+  const [queues, setQueues] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    try { setQueues(await apiQueuesOverview()); setLoading(false); }
-    catch (e) { setErr(e.response?.data?.error || 'Could not load queues.'); setLoading(false); }
+    try { setQueues(await apiQueuesOverview()); }
+    catch (e) { setError(apiError(e, 'The queues could not be loaded.')); setQueues(q => q || []); }
   }, []);
 
   useEffect(() => {
+    if (!signedIn) return undefined;
     load();
     const id = setInterval(load, 8000);
     return () => clearInterval(id);
-  }, [load]);
+  }, [signedIn, load]);
 
   if (!user) return <Navigate to="/admin/login" replace />;
 
-  const run = async (fn, id = null) => {
-    setBusyId(id);
-    setErr(null);
-    try { await fn(); await load(); }
-    catch (e) { setErr(e.response?.data?.error || 'Action failed.'); }
-    finally { setBusyId(null); }
+  const run = async (fn) => {
+    setBusy(true);
+    setError(null);
+    try { await fn(); refreshAppConfig(true); }
+    catch (e) { setError(apiError(e, 'That change could not be saved.')); }
+    await load();
+    setBusy(false);
   };
 
-  const handleMove = async (index, dir) => {
-    const active = queues.filter(q => !q.archived);
-    const target = index + dir;
-    if (target < 0 || target >= active.length) return;
-    const reordered = [...active];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-    setQueues([...reordered, ...queues.filter(q => q.archived)]);
-    await run(() => apiReorderQueues(reordered.map(q => q.id)));
+  const active = (queues || []).filter(q => !q.archived);
+  const archived = (queues || []).filter(q => q.archived);
+  const move = (index, by) => {
+    const order = [...active];
+    [order[index], order[index + by]] = [order[index + by], order[index]];
+    setQueues([...order, ...archived]);
+    run(() => apiReorderQueues(order.map(q => q.id)));
   };
 
-  const active = queues.filter(q => !q.archived);
-  const archived = queues.filter(q => q.archived);
+  const row = (q, i) => (
+    <tr key={q.id}>
+      <td className="!pl-5">
+        <Link to={`/admin/queues/${q.id}`} className="block font-semibold hover:text-accent">{q.label}</Link>
+        <span className="text-[13px] text-graphite">Tokens look like {queueCode(q, 14)}</span>
+      </td>
+      <td><span className="flex gap-1.5"><QueueStatusChips queue={q} /></span></td>
+      <td className="font-medium">{queueCode(q, q.nowServing)}</td>
+      <td className="text-right font-semibold">{q.waitingCount ?? 0}{q.capacity ? <span className="font-normal text-graphite"> of {q.capacity}</span> : ''}</td>
+      <td>{q.waitingCount ? formatMinutes(q.estimatedWaitSeconds) : 'No wait'}</td>
+      <td className="!pr-5">
+        <span className="flex justify-end items-center gap-1">
+          {!q.archived && (
+            <>
+              <button onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Move ${q.label} up`} className="p-2 rounded-control hover:bg-hover disabled:opacity-30"><Icon name="up" size={16} /></button>
+              <button onClick={() => move(i, 1)} disabled={busy || i === active.length - 1} aria-label={`Move ${q.label} down`} className="p-2 rounded-control hover:bg-hover disabled:opacity-30"><Icon name="down" size={16} /></button>
+              <button onClick={() => run(() => apiSetQueueEnabled(q.id, !q.enabled))} disabled={busy} className="btn-secondary btn-sm">{q.enabled ? 'Disable' : 'Enable'}</button>
+            </>
+          )}
+          <Link to={`/admin/queues/${q.id}`} className="btn-secondary btn-sm">Manage</Link>
+        </span>
+      </td>
+    </tr>
+  );
+  const table = (items) => (
+    <div className="panel overflow-x-auto">
+      <table className="data-table min-w-[780px]">
+        <thead><tr><th className="!pl-5">Queue</th><th>Status</th><th>Serving</th><th className="text-right">Waiting</th><th>Expected wait</th><th /></tr></thead>
+        <tbody>{items.map(row)}</tbody>
+      </table>
+    </div>
+  );
 
   return (
-    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 xl:px-10 py-10">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-        <div>
-          <div className="label">Admin · Queue management</div>
-          <h1 className="font-display text-5xl tracking-tightest leading-none mt-2">Queues</h1>
-          <p className="text-sm text-graphite mt-2 max-w-xl">
-            The counters customers can take a token for. Create and manage them here — they live alongside your Industry Type.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link to="/admin" className="btn-secondary text-sm">← Dashboard</Link>
-          <Link to="/admin/queues/new" className="btn-primary text-sm">+ New queue</Link>
-        </div>
-      </div>
-
-      {err && <div className="mb-6 p-3 border border-accent bg-accent/5 text-accent-deep text-sm">{err}</div>}
-
-      {loading ? (
-        <div className="py-20 text-center text-graphite animate-pulse">Loading queues…</div>
-      ) : active.length === 0 && archived.length === 0 ? (
-        <div className="py-16 text-center border border-rule bg-cream">
-          <div className="font-display text-3xl text-ash">No custom queues yet</div>
-          <p className="mt-2 text-sm text-graphite">Until you add one, customers see your Industry Type's default counters.</p>
-          <Link to="/admin/queues/new" className="btn-primary text-sm mt-4 inline-block">Create your first queue</Link>
-        </div>
+    <Page>
+      <PageHeader title="Queues" sub="What customers can take a token for, in the order they see it.">
+        <Link to="/admin/queues/new" className="btn-primary">New queue</Link>
+      </PageHeader>
+      {error && <Notice tone="error" className="mb-4">{error}</Notice>}
+      {!queues ? <Loading>Loading queues</Loading> : queues.length === 0 ? (
+        <Empty title="You are using the default counters" action={<Link to="/admin/queues/new" className="btn-primary">Create a queue</Link>}>
+          They come from the organisation type in Settings. The first queue you create here replaces them.
+        </Empty>
       ) : (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {active.map((q, i) => (
-              <QueueCard
-                key={q.id} q={q} index={i} total={active.length}
-                onToggle={(x) => run(() => apiSetQueueEnabled(x.id, !x.enabled), x.id)}
-                onMove={handleMove}
-                busyId={busyId}
-              />
-            ))}
-          </div>
-
-          {archived.length > 0 && (
-            <div className="mt-10">
-              <div className="label mb-3">Archived ({archived.length})</div>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {archived.map((q, i) => (
-                  <QueueCard key={q.id} q={q} index={i} total={archived.length} onToggle={() => {}} onMove={() => {}} busyId={busyId} />
-                ))}
-              </div>
-            </div>
-          )}
+          {active.length > 0 && table(active)}
+          {archived.length > 0 && <><h2 className="section-title mt-8 mb-3">Archived</h2>{table(archived)}</>}
         </>
       )}
-    </div>
+    </Page>
   );
 }

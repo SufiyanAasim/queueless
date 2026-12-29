@@ -4,7 +4,126 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
-## QueueLess v1.7.0 — Cosmos
+## QueueLess v1.8.0 — Kepler
+
+Codename **Kepler** · _Orbit_. Several desks share one line, people who missed their call can come back, priority customers can take turns, and closed or full counters stop giving out tokens.
+
+### 🖥️ Several desks, one line
+
+- Staff set their desk or room. Each desk calls from the shared line and finishes only its own customer.
+- Two desks that press at the same moment never get the same person.
+- The wall display, the spoken call and the ticket say which desk to go to, and waits are split between the desks.
+
+### 📣 Call again and missed calls
+
+- **Call again** repeats a number on the wall, by voice and on the customer's phone.
+- After a no-show, customers can return with the same number within 30 minutes, once per ticket. Staff can bring them back as the next person.
+- A visit can be finished without calling anyone.
+
+### ⚖️ Fair turns
+
+- Priority customers can always go first, as before, or take turns with regular ones.
+
+### 🚪 Closed and full counters
+
+- Opening hours and capacity are enforced, and tokens can stop once the line fills the time until closing.
+- Booking offers only times inside the opening hours.
+
+### 📊 Usual busy hours
+
+- The start page shows a normal day hour by hour, with the quietest time.
+
+### 🧹 Said once
+
+- Pages no longer repeat the version number, the developer's name, the queue status, or the counter, desk and staff names.
+- The author's full name is the same everywhere.
+
+### 🧪 Tests
+
+- The backend has 147 tests, with a new suite for all of the above.
+
+---
+
+## QueueLess v1.7.0 — Helios
+
+Codename **Helios** · _Voice_. The wall display calls numbers aloud, customer pages speak Urdu, late customers keep their number, and the day ends with a summary.
+
+### 🔊 Voice calls
+
+- The display board reads each called number and its counter aloud in English, Urdu or both, after a chime.
+- It uses the voices installed on the device, so nothing leaves it. The choice is kept per screen, and the controls fade when nobody is there.
+
+### 🌐 Urdu
+
+- Every customer page and the display board switch to Urdu from the header, with the layout mirrored from right to left.
+- Built-in services, wait times, dates and error messages are translated.
+
+### 🕒 Running late
+
+- A waiting customer can let the next three people go first and keep the same number, up to twice per ticket.
+- The public board carries the new place, so phones, the wall and the counter agree on the order.
+
+### 📬 Daily summary
+
+- One email a day with tokens, waits, the busiest counter and hour, and the rating. Totals only, no customer names.
+- Up to five addresses, at a chosen time or just before the daily reset. It can also be sent by hand from Settings.
+- The addresses are never part of the public settings.
+
+### 🧪 Tests
+
+- The backend has 120 tests, with a new suite for the line order and the summary.
+
+---
+
+## QueueLess v1.6.5 — Sirius
+
+Codename **Sirius** · _Clarity_. Private ticket data, steady forecasts, updated dependencies, and one frame for every page.
+
+### 🔒 Security
+
+- Ticket names, notes and ids are no longer readable from the database. A new public board carries only number, counter, status and times.
+- Signals for messages and notifications carry no usernames or conversation ids.
+- Ticket and share ids are kept out of request logs, and pages send no referrer. Google Analytics is removed because it reported full page addresses.
+- Security headers on the frontend, uncached API answers.
+- Removed and demoted accounts lose access within seconds, and a new password signs out every other session.
+- Staff can only change tokens at their own counter. An expired ticket can be put back once.
+- All known vulnerable packages are updated in the backend, the frontend and both Firebase packages.
+
+### 📈 Forecasts and analytics
+
+- Averages, peak hours and staffing advice use the last 28 days, per day, instead of totals that only grow.
+- The model is retrained on local hours, says nothing about hours nobody visited, and is checked against data it has not seen.
+- Auto mode no longer learns from its own calls.
+- Charts and the daily trend use Pakistan time instead of the server's UTC clock.
+
+### 🪟 Interface
+
+- Every page is redrawn in one glass style, in light and dark, from phones to wall displays.
+- The header, the notice, the page and the footer run the full width and share the same edges.
+- The organisation name, whether the queue is open, and the current notice show on every customer page.
+- Queue control lists every counter in one table with its own call button. Free counters fold away.
+- Notes on a token are for staff only and no longer show on the display board.
+
+### 🐛 Fixes
+
+- Wait estimates use how long a visit takes, not how long people waited. They no longer grow with the line.
+- People in line at a queue that is disabled or replaced stay on the dashboard and can still be called.
+- The assistant and forecast now count the built-in counters. They used to report nobody waiting.
+- The last customer in line can be finished when nobody is waiting behind them.
+- A wrong current password no longer signs people out.
+- Saving one setting no longer clears the others, and optional settings can be emptied.
+- Bookings are sent as requests that staff confirm, and past times cannot be picked.
+- Pages say when live figures are unavailable instead of showing zeros. Staff screens keep working without the live connection.
+- Reports print dark on white from either theme.
+
+### 🧪 Tests
+
+- The backend has 103 tests, with new suites for data exposure and the forecast model.
+- Tests never load the real `.env` or reach a real database.
+
+---
+
+## QueueLess v1.6.0 — Cosmos
 
 Codename **Cosmos** · _LAN Connectivity & UI Polish_. LAN support, UI fixes, performance improvements, session expiry, and a professional repository structure.
 
@@ -46,13 +165,13 @@ Codename **Cosmos** · _LAN Connectivity & UI Polish_. LAN support, UI fixes, pe
 ### 🏛️ Professional repository structure
 
 - `.github/`: issue templates (bug/feature/docs/question + security contact), PR template, CODEOWNERS, grouped Dependabot config.
-- `docs/`: Architecture, full API reference, Deployment + env-var matrix, Development guide (incl. LAN access and the Windows `&`-path pitfall), Admin/Staff/User guides, Troubleshooting, and per-release notes (v1.2.0 → v1.7.0) — file naming aligned with the Metro Navigation System repo conventions.
+- `docs/`: Architecture, full API reference, Deployment + env-var matrix, Development guide (incl. LAN access and the Windows `&`-path pitfall), Admin/Staff/User guides, Troubleshooting, and per-release notes (v1.0.0 → v1.6.0) — file naming aligned with the Metro Navigation System repo conventions.
 - Root governance: `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `ROADMAP.md`, `RELEASE.md`, `.editorconfig`, `.gitattributes`.
 - README restructured: badges, hero links, contributors table, per-release notes index.
 
 ---
 
-## QueueLess v1.6.5 — Aurora
+## QueueLess v1.5.5 — Aurora
 
 Codename **Aurora** · Milestone _Summit_. Credits overhaul, UX polish, live config broadcasting, messaging widget fix, and Render deploy reliability hardening.
 
@@ -86,7 +205,7 @@ Codename **Aurora** · Milestone _Summit_. Credits overhaul, UX polish, live con
 
 ---
 
-## QueueLess v1.6.0 — Quasar
+## QueueLess v1.5.0 — Quasar
 
 Codename **Quasar** · Milestone _Forge_. The messaging experience is rebuilt as a docked tray.
 
@@ -98,7 +217,7 @@ Codename **Quasar** · Milestone _Forge_. The messaging experience is rebuilt as
 
 ---
 
-## QueueLess v1.5.5 — Pulsar
+## QueueLess v1.4.5 — Pulsar
 
 Codename **Pulsar** · Milestone _Insight_. Setup and input UX polish.
 
@@ -112,7 +231,7 @@ Codename **Pulsar** · Milestone _Insight_. Setup and input UX polish.
 
 ---
 
-## QueueLess v1.5.0 — Orion
+## QueueLess v1.4.0 — Orion
 
 Codename **Orion** · Milestone _Beacon_. Data-quality fixes and the deployment-gap clarification.
 
@@ -130,11 +249,11 @@ Codename **Orion** · Milestone _Beacon_. Data-quality fixes and the deployment-
 
 ### 🧭 Deployment-gap clarification
 
-- Confirmed the new v1.4.x routes (`/admin/queues/overview`, `/admin/audit`, `/admin/queue/refer/:id`, `/admin/predictions`, `/uploads`, `/conversations`, `/notifications`) resolve correctly in the codebase; the live **404s were the old backend still deployed on Render**, not code bugs. Resolved by deploying the current backend.
+- Confirmed the new v1.3.x routes (`/admin/queues/overview`, `/admin/audit`, `/admin/queue/refer/:id`, `/admin/predictions`, `/uploads`, `/conversations`, `/notifications`) resolve correctly in the codebase; the live **404s were the old backend still deployed on Render**, not code bugs. Resolved by deploying the current backend.
 
 ---
 
-## QueueLess v1.4.5 — Zenith
+## QueueLess v1.3.5 — Zenith
 
 Codename **Zenith** · Milestone _Intelligent Collaboration_. A multi-phase release turning QueueLess
 into an intelligent operational workspace. **Phase 1 ships the AI Assistant**,
@@ -203,7 +322,7 @@ workspace follow in later phases.
 
 ---
 
-## QueueLess v1.4.0 — Polaris
+## QueueLess v1.3.0 — Polaris
 
 Codename **Polaris** · Milestone _Relay_. This release makes the queue *flow*: tokens can be handed
 between counters without being lost, administrators can shape their own queues,
@@ -263,7 +382,7 @@ ahead of the rush.
 
 ---
 
-## QueueLess v1.3.5 — Nebula
+## QueueLess v1.2.5 — Nebula
 
 Codename **Nebula** · Milestone _Pulse_. This release turns QueueLess into a proactive, self-managing queue system. Admins gain granular service-level control, staff actions are tracked and attributed, customers receive early push alerts, and the queue can now reset itself overnight — all without manual intervention.
 
@@ -352,7 +471,7 @@ Codename **Nebula** · Milestone _Pulse_. This release turns QueueLess into a pr
 
 ---
 
-## QueueLess v1.3.0 — Eclipse
+## QueueLess v1.2.0 — Eclipse
 
 Codename **Eclipse** · Milestone _Crew_. The biggest release yet — full account management for admins and staff, a smarter queue engine, eight new platform features, and a zero-vulnerability dependency baseline.
 
@@ -405,7 +524,7 @@ Codename **Eclipse** · Milestone _Crew_. The biggest release yet — full accou
 
 ---
 
-## QueueLess v1.2.5 — Comet
+## QueueLess v1.0.5 — Comet
 
 Codename **Comet** · Milestone _Alive_. A focused patch release hardening the analytics pipeline, fixing UI regressions, and improving admin tooling.
 
@@ -437,9 +556,9 @@ Codename **Comet** · Milestone _Alive_. A focused patch release hardening the a
 
 ---
 
-## QueueLess v1.2.0 — Nova
+## QueueLess v1.0.0 — Nova
 
-Codename **Nova** · Milestone _Sight_. The first stable release of QueueLess — a cloud-native, token-based queue management system built for real organisations.
+Codename **Nova** · Milestone _Sight_. The first pre-release of QueueLess — a cloud-native, token-based queue management system built for real organisations.
 
 ### ✨ What's included
 

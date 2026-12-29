@@ -1,4 +1,6 @@
-require('dotenv').config();
+// Tests supply their own fake values. Reading the real .env there would point them
+// at live databases.
+if (process.env.NODE_ENV !== 'test') require('dotenv').config();
 const Joi = require('joi');
 
 const envSchema = Joi.object({

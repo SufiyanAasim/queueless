@@ -1,7 +1,7 @@
 name: Frontend CI
 
 # ----------------------------------------------------------------------------
-# Owner: Sufiyan (CI/CD & Testing module).
+# Owner: Muhammad Sufiyan Aasim (CI/CD & Testing module).
 #
 # Why this is a CI-only workflow (no deploy job)
 # ----------------------------------------------
@@ -36,15 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22]
+        node: [24, 26]
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node ${{ matrix.node }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: 'npm'
@@ -60,7 +60,6 @@ jobs:
           # at deploy time; here we just need the build to succeed.
           VITE_API_BASE_URL: https://placeholder.example.com/api/v1
           VITE_FIREBASE_API_KEY: placeholder
-          VITE_FIREBASE_MEASUREMENT_ID: placeholder
           VITE_FIREBASE_AUTH_DOMAIN: placeholder.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: placeholder
           VITE_FIREBASE_DATABASE_URL: https://placeholder.firebaseio.com
@@ -69,8 +68,8 @@ jobs:
           VITE_FIREBASE_APP_ID: '0'
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        if: matrix.node == '20'
+        uses: actions/upload-artifact@v7
+        if: matrix.node == '24'
         with:
           name: frontend-dist
           path: frontend/dist

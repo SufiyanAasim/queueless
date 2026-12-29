@@ -4,7 +4,7 @@ How QueueLess versions, names, tags, and ships releases.
 
 ## Semantic versioning
 
-`MAJOR.MINOR.PATCH` — e.g. `1.6.5`
+`MAJOR.MINOR.PATCH` — e.g. `1.8.0`
 
 | Part  | Bump when |
 |-------|-----------|
@@ -17,40 +17,45 @@ How QueueLess versions, names, tags, and ships releases.
 Format: **vX.Y.Z · Codename — Milestone**
 
 - **Codenames** follow a single theme: **space** (never mix themes).
-- **Milestones** are one word (exception: historical
-  "Intelligent Collaboration").
+- **Milestones** are one word (exceptions: historical
+  "Intelligent Collaboration" and "LAN Connectivity & UI Polish").
 
 | Version | Codename | Milestone |
 |---------|----------|-----------|
-| v1.2.0  | Nova     | Sight     |
-| v1.2.5  | Comet    | Alive     |
-| v1.3.0  | Eclipse  | Crew      |
-| v1.3.5  | Nebula   | Pulse     |
-| v1.4.0  | Polaris  | Relay     |
-| v1.4.5  | Zenith   | Intelligent Collaboration |
-| v1.5.0  | Orion    | Beacon    |
-| v1.5.5  | Pulsar   | Insight   |
-| v1.6.0  | Quasar   | Forge     |
-| v1.6.5  | Aurora   | Summit    |
-| v1.7.0  | Cosmos   | LAN Connectivity & UI Polish |
+| v1.0.0  | Nova     | Sight     |
+| v1.0.5  | Comet    | Alive     |
+| v1.2.0  | Eclipse  | Crew      |
+| v1.2.5  | Nebula   | Pulse     |
+| v1.3.0  | Polaris  | Relay     |
+| v1.3.5  | Zenith   | Intelligent Collaboration |
+| v1.4.0  | Orion    | Beacon    |
+| v1.4.5  | Pulsar   | Insight   |
+| v1.5.0  | Quasar   | Forge     |
+| v1.5.5  | Aurora   | Summit    |
+| v1.6.0  | Cosmos   | LAN Connectivity & UI Polish |
+| v1.6.5  | Sirius   | Clarity   |
+| v1.7.0  | Helios   | Voice     |
+| v1.8.0  | Kepler   | Orbit     |
 
-Reserved future codenames: Atlas, Helios, Lyra, Vega, Sirius.
+> **Release status:** v1.0.0 Nova is designated as a pre-release.
+
+Reserved future codenames: Atlas, Lyra, Vega.
 
 Display format for release titles:
 
 ```
-🚀 QueueLess v1.7.0
-Codename: Cosmos — LAN Connectivity & UI Polish
+🚀 QueueLess v1.8.0
+Codename: Kepler — Orbit
 ```
 
 ## Git tags
 
-Annotated tags in the form `vX.Y.Z` only (`v1.7.0`). Never `latest`,
+Signed annotated tags in the form `vX.Y.Z` only (`v1.8.0`). Never `latest`,
 `release1`, `vFinal`, or build-suffixed tags.
 
 ```bash
-git tag -a v1.7.0 -m "QueueLess v1.7.0 — Cosmos (LAN Connectivity & UI Polish)"
-git push origin v1.7.0
+git tag -s v1.8.0 -m "QueueLess v1.8.0 — Kepler (Orbit)"
+git push origin v1.8.0
 ```
 
 ## Branch strategy
@@ -69,8 +74,10 @@ docs/*    ─┘                                   ▲
 ## Release checklist
 
 1. All CI green: backend tests, frontend build, analytics pipeline.
-2. Version bumped in `frontend/package.json`, `backend/package.json`,
-   `backend/src/app.js`, footer (`Layout.jsx`), and Credits page.
+2. Version bumped in `frontend/package.json`, `backend/package.json`, both
+   lock files and `frontend/src/config/release.js`, which feeds the footer
+   and the printed report. `node scripts/check-release-consistency.mjs` checks
+   them all.
 3. `CHANGELOG.md` updated ([Keep a Changelog](https://keepachangelog.com)
    sections — Added / Changed / Improved / Fixed / Removed / Deprecated /
    Security / Documentation). Release notes ≠ changelog: full notes live in

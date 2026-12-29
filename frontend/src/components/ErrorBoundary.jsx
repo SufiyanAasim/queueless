@@ -20,18 +20,16 @@ export default class ErrorBoundary extends Component {
   }
 
   render() {
-    if (this.state.error) {
-      return (
-        <div className="max-w-xl mx-auto px-6 py-20 text-center">
-          <div className="font-display text-4xl tracking-tightest text-ash">Something went wrong on this screen</div>
-          <p className="mt-3 text-sm text-graphite">An unexpected error occurred. You can retry or head back.</p>
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <button onClick={() => this.setState({ error: null })} className="btn-primary text-sm">Retry</button>
-            <a href="/" className="btn-secondary text-sm">Go home</a>
-          </div>
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="panel panel-pad max-w-lg mx-auto mt-10 text-center">
+        <h1 className="section-title">This page stopped working</h1>
+        <p className="mt-1.5 text-sm text-graphite">Your token and the queue are not affected. Try again, or go back to the start.</p>
+        <div className="mt-5 flex items-center justify-center gap-2">
+          <button onClick={() => this.setState({ error: null })} className="btn-primary">Try again</button>
+          <a href="/" className="btn-secondary">Go home</a>
         </div>
-      );
-    }
-    return this.props.children;
+      </div>
+    );
   }
 }

@@ -19,6 +19,8 @@ const refs = {
   queueState: () => db.ref('queue/state'),
   tokens: () => db.ref('queue/tokens'),
   token: (id) => db.ref(`queue/tokens/${id}`),
+  // Public copy of the active tokens, without names, notes or ids.
+  board: () => db.ref('queue/board'),
   counter: () => db.ref('queue/counter'),
   admins: () => db.ref('admins'),
   admin: (username) => db.ref(`admins/${username}`),
@@ -27,22 +29,23 @@ const refs = {
   presence: () => db.ref('presence'),
   presenceMember: (username) => db.ref(`presence/${username}`),
   appConfig: () => db.ref('config'),
+  dayCount: () => db.ref('dayCount'),
   queues: () => db.ref('queues'),
   queueDef: (id) => db.ref(`queues/${id}`),
   // Messaging — content lives here but is served only via the JWT API (never
-  // client-readable). `messageSignals` is a content-free real-time trigger.
+  // client-readable). `signals/messages` is a content-free real-time trigger.
   conversations: () => db.ref('conversations'),
   conversationMeta: (id) => db.ref(`conversations/${id}/meta`),
   conversationMessages: (id) => db.ref(`conversations/${id}/messages`),
   conversationMessage: (id, mid) => db.ref(`conversations/${id}/messages/${mid}`),
   conversationReads: (id) => db.ref(`conversations/${id}/reads`),
   conversationRead: (id, username) => db.ref(`conversations/${id}/reads/${username}`),
-  messageSignal: (id) => db.ref(`messageSignals/${id}`),
-  // Notifications — content via JWT API only; `notificationSignals` is the
+  messageSignal: () => db.ref('signals/messages'),
+  // Notifications — content via JWT API only; `signals/notifications` is the
   // content-free real-time trigger (client-readable).
   notifications: (username) => db.ref(`notifications/${username}`),
   notification: (username, id) => db.ref(`notifications/${username}/${id}`),
-  notificationSignal: (username) => db.ref(`notificationSignals/${username}`),
+  notificationSignal: () => db.ref('signals/notifications'),
   // AI conversation workspace — per-user persistent chats (served via JWT API).
   aiConversations: (u) => db.ref(`aiConversations/${u}`),
   aiConversation: (u, cid) => db.ref(`aiConversations/${u}/${cid}`),

@@ -7,13 +7,14 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.7.0-blue)
-![Release](https://img.shields.io/badge/release-Cosmos%20%E2%80%94%20LAN%20Connectivity%20%26%20UI%20Polish-8A2BE2)
+![Version](https://img.shields.io/badge/version-1.8.0-blue)
+[![Container](https://img.shields.io/badge/GHCR-v1.8.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Frontend](https://img.shields.io/badge/frontend-React%2018%20%2B%20Vite-61DAFB)
-![Backend](https://img.shields.io/badge/backend-Node%2020%20%2B%20Express-339933)
+![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
+![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-48%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -26,8 +27,8 @@ their number is called. No app download, no accounts for customers.
 
 ---
 
-**Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)  
-**Latest release:** v1.7.0 — Cosmos _(LAN Connectivity & UI Polish)_
+**Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
+**Latest release:** v1.8.0 — Kepler _(Orbit)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -36,7 +37,24 @@ QueueLess is a full-stack, cloud-native digital queue management system that rep
 
 Admins and staff manage the queue from a dedicated portal with a live dashboard, ML-assisted auto mode, granular analytics, and per-service staff portals. Every queue event is dual-written to MongoDB Atlas and a CSV event log, feeding a data mining pipeline that performs wait-time predictions, peak-hour heatmaps, and staffing recommendations.
 
-**v1.4.x turns QueueLess into an intelligent operational workspace:** admin-defined custom queues, cross-counter token referral, a grounded AI assistant (RAG, never fabricates data), internal team messaging (1:1 + group chat), a notification center, secure sharing with QR codes, shared files, and role-based access control — all on the free Firebase Spark plan (no Cloud Storage / Blaze required).
+**v1.3.x introduced the intelligent operational workspace:** admin-defined custom queues, cross-counter token referral, a grounded AI assistant (RAG, never fabricates data), internal team messaging (1:1 + group chat), a notification center, secure sharing with QR codes, shared files, and role-based access control — all on the free Firebase Spark plan (no Cloud Storage / Blaze required).
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+
+| | |
+|:---:|:---:|
+| ![Start page](docs/images/screenshots/home.png)<br>**Start page** | ![Live ticket, with running late](docs/images/screenshots/ticket.png)<br>**Live ticket, with running late** |
+| ![Staff counter with several desks](docs/images/screenshots/staff.png)<br>**Staff counter with several desks** | ![Choosing a service](docs/images/screenshots/take.png)<br>**Choosing a service** |
+| ![Queue control](docs/images/screenshots/queue-control.png)<br>**Queue control** | ![Analytics](docs/images/screenshots/analytics.png)<br>**Analytics** |
+| ![Display board with desks and voice calls](docs/images/screenshots/display.png)<br>**Display board with desks and voice calls** | ![Customer pages in Urdu](docs/images/screenshots/urdu.png)<br>**Customer pages in Urdu** |
+
+</div>
+
+_Taken from v1.8.0 with demo data._
 
 ---
 
@@ -49,6 +67,11 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 - **Live position tracking** — real-time queue position, ETA, and status powered by Firebase WebSocket
 - **Proactive push notifications** — alerted at position 2 ("almost up") and position 1 ("you're next") even in background tabs
 - **Token re-queue** — expired tokens can be re-issued within 2 hours without losing your place history
+- **Running late** — let the next three people go first and keep your number, up to twice per ticket
+- **Back after a missed call** — tap "I am here now" and return with the same number within 30 minutes
+- **Usual busy hours** — a normal day hour by hour on the start page, with the quietest time
+- **Honest counters** — closed or full counters say so, instead of handing out a token nobody will serve
+- **Urdu interface** — every customer page and the display board, mirrored from right to left
 - **Appointment booking** — pre-book a visit by date, time, and service at `/book`
 - **Confetti + sound alert** — browser celebration when your token is called
 - **Token history** — all tokens ever taken on this device at `/history`
@@ -64,6 +87,9 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 - **Token lookup** — search any token by number, ID, or note; add inline notes from results
 - **Call next / skip / no-show** — advance the queue or mark a token expired
 - **Priority queue** — priority tokens served first across all service counters; regular queues auto-blocked until cleared
+- **Fair turns** — priority customers always first, or one regular customer after every one to five priority ones
+- **Opening hours and capacity** — enforced per queue, and tokens can stop once the line fills the time until closing
+- **Every desk at a glance** — finish, call again, refer or mark a no-show for each desk at a counter
 - **Pause / resume / reset** — full queue control including scheduled daily auto-reset
 - **ML Auto Mode** — automatically calls next tokens on a dynamically calculated interval from historical traffic
 - **Analytics dashboard** — peak-hour heatmap, hourly bar chart, service distribution, staff performance table, CSV export
@@ -73,21 +99,27 @@ Admins and staff manage the queue from a dedicated portal with a live dashboard,
 - **Admin accounts** — manage up to 10 admin accounts at `/admin/manage`; bcrypt-hashed passwords
 - **Feedback viewer** — customer ratings and comments with average score; record verbal feedback manually
 - **Settings** — organisation name, city/location, Industry Type, display board message, SLA target, auto-reset time
+- **Daily summary email** — tokens, waits, busiest hour and rating sent to up to five addresses; totals only, no customer names
 - **Admin profile** — edit display name, change password
 
 ### Staff portal (`/staff`)
 - **Separate login** — staff authenticate with username + password or PIN via kiosk mode
 - **Service-scoped dashboard** — call next for assigned service, skip / no-show current token
-- **Token notes** — attach a short note to any called token (visible on display board and admin dashboard)
+- **Several desks, one line** — set your desk or room; every desk calls from the same line without clashing
+- **Call again** — repeat a number on the wall, by voice and on the customer's phone
+- **Missed calls** — bring someone back as the next person, with the same number
+- **Token notes** — attach a short note to any called token (only staff and admins see it)
 - **Announcement banner** — live admin broadcasts shown at top of staff view
 - **Priority awareness** — alert when priority customers are waiting at other counters
-- **Online/offline presence** — Firebase-powered live presence dots visible to admin
+- **Online/offline presence** — admins see who is at their counter
 - **Staff kiosk** (`/kiosk`) — fullscreen PIN numpad for shared terminals
 
 ### Display board (`/display`)
 - Fullscreen TV-optimised view — now-serving token per service, priority section, welcome banner, announcement banner, flash animation on token change, live clock
+- **Desk numbers** — which desk or room to walk to, with the other desks on the same line underneath
+- **Voice calls** — each number and desk read aloud in English, Urdu or both, with the voices on the device
 
-### Intelligent workspace (v1.4.x)
+### Intelligent workspace (v1.3.x)
 
 - **Custom queue management** (`/admin/queues`) — admins create their own queues within an Industry Type with full CRUD: create, edit, enable/disable, archive, **delete (blocked while active tokens exist)**, reorder, capacity, working hours, average service time, token prefix, and **per-queue staff assignment** + analytics. Dedicated Create and Manage screens.
 - **Token referral / transfer** — move a live token between counters (e.g. hospital OPD → Eye Specialist); it keeps its number, records a referral trail, is served as priority-tier at the destination, and never auto-expires mid-transfer.
@@ -118,11 +150,11 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 
 | Technology | Version | Purpose |
 |---|---|---|
-| React | 18 | UI component framework |
+| React | 19 | UI component framework |
 | Vite | 8 | Build tool and dev server |
-| React Router | 6 | Client-side routing |
-| Tailwind CSS | 3 | Utility-first styling with custom design tokens |
-| Firebase JS SDK | 12 | Real-time WebSocket subscriptions for live queue state, tokens, presence, and announcements |
+| React Router DOM | 7 | Client-side routing |
+| Tailwind CSS | 4 | Utility-first styling with custom design tokens |
+| Firebase JS SDK | 13 | Real-time WebSocket subscriptions for live queue state, the public board, and announcements |
 | Axios | 1 | HTTP client with JWT interceptors |
 | canvas-confetti | — | Confetti animation on token called |
 | qrcode | — | QR code generation |
@@ -131,16 +163,16 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 
 | Technology | Version | Purpose |
 |---|---|---|
-| Node.js | 20 | JavaScript runtime |
-| Express | 4 | REST API framework |
-| Firebase Admin SDK | 14 | Realtime Database writes, atomic multi-path updates, presence management |
+| Node.js | 22.24+ | JavaScript runtime |
+| Express | 5 | REST API framework |
+| Firebase Admin SDK | 14 | Realtime Database writes, atomic multi-path updates |
 | MongoDB Atlas | via `mongodb` driver | Analytics event store (dual-written with CSV) |
 | JSON Web Tokens | — | Admin and staff authentication, role + service claims |
 | bcryptjs | — | Password hashing for admin accounts |
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (46 tests) |
+| Jest + Supertest | — | Unit and integration tests (148 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -148,16 +180,16 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 
 | Service | Purpose |
 |---|---|
-| Firebase Realtime Database | Live queue state, tokens, presence, announcements, appointments, admin accounts; custom queues; messaging, notifications & shared files (content via JWT API, real-time via content-free signal nodes) |
+| Firebase Realtime Database | Live queue state, tokens, public board, announcements, appointments, admin accounts; custom queues; messaging, notifications & shared files (content via JWT API, real-time via content-free signal nodes) |
 | MongoDB Atlas | Persistent analytics event log (`queue_events`) + full per-token lifecycle mirror (`tokens`) |
 
 ### Analytics / Data Mining
 
 | Technology | Purpose |
 |---|---|
-| Python 3.11 | Pipeline language |
+| Python 3.12 | Pipeline language |
 | pandas | Data cleaning, preprocessing, aggregation |
-| scikit-learn | Linear regression with cyclical hour encoding (R² = 0.893, MAE = 2.21 min) |
+| scikit-learn | Linear regression with cyclical hour encoding (R² = 0.826, MAE = 2.16 min on the newest fifth of a simulated fortnight) |
 | matplotlib | Chart generation (6 charts in QueueLess editorial style) |
 | Jupyter Notebook | Analysis report (auto-generated, fully executed) |
 | joblib | Model serialisation |
@@ -200,6 +232,7 @@ queueless/
 │   │   │   ├── expiry.service.js   # Token expiry sweeper (every 5 min)
 │   │   │   ├── scheduler.service.js# Daily auto-reset scheduler (Asia/Karachi TZ, setInterval)
 │   │   │   ├── appointmentMerge.service.js # Auto-merge confirmed appointments → priority tokens (±5 min)
+│   │   │   ├── summary.service.js  # The day's totals, sent once a day by email
 │   │   │   └── email.service.js    # Nodemailer (optional)
 │   │   ├── controllers/
 │   │   │   ├── admin.controller.js # Queue control, per-service pause, announcements, appointments,
@@ -210,7 +243,7 @@ queueless/
 │   │   ├── routes/
 │   │   │   ├── admin.routes.js     # /admin/* — JWT-protected, admin role
 │   │   │   ├── staff.routes.js     # /staff/* — JWT-protected, staff role
-│   │   │   ├── token.routes.js     # /tokens/* — public (groupSize + requeue)
+│   │   │   ├── token.routes.js     # /tokens/* — public (groupSize, requeue, late)
 │   │   │   └── index.js            # /announcement, /appointments — public reads/posts
 │   │   ├── middleware/
 │   │   │   ├── auth.js             # JWT verification, role + service claim extraction
@@ -256,28 +289,32 @@ queueless/
 │   │   ├── components/
 │   │   │   ├── Layout.jsx          # Nav (Dashboard, Analytics, Staff, Admins, Settings),
 │   │   │   │                       # ADMIN ▼ dropdown, dark mode toggle
-│   │   │   ├── StatusBadge.jsx
-│   │   │   └── Stat.jsx
+│   │   │   ├── QueueStatusStrip.jsx # Organisation, open or paused, current notice
+│   │   │   └── ui.jsx              # Shared building blocks: pages, fields, chips, icons
 │   │   ├── context/
 │   │   │   ├── AuthContext.jsx     # Admin JWT state + updateUser helper
+│   │   │   ├── LanguageContext.jsx # English or Urdu, text direction
 │   │   │   ├── StaffContext.jsx    # Staff JWT state + updateStaff helper
 │   │   │   └── ThemeContext.jsx    # Dark mode toggle, persisted to localStorage
 │   │   ├── hooks/
-│   │   │   ├── useQueueState.js    # Firebase live — queue/state, tokens, announcements
+│   │   │   ├── useQueueState.js    # Firebase live — queue/state, public board, announcements
 │   │   │   ├── useAppConfig.js     # Fetches org config (industry, orgName, displayMessage, slaMinutes)
-│   │   │   ├── usePresence.js      # Firebase onDisconnect presence for staff
+│   │   │   ├── useVoiceCalls.js    # Reads called numbers aloud on the display board
+│   │   │   ├── usePresence.js      # Reports staff presence through the API
 │   │   │   └── usePushNotification.js
 │   │   ├── services/api.js         # Axios client, JWT interceptors, all API calls
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
+│   │   ├── index.css               # Tailwind theme (colours, fonts, radii) and shared classes
+│   │   ├── i18n/ur.js              # Urdu text for the customer pages
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
-│   ├── tailwind.config.js
+│   ├── vite.config.js
 │   ├── vercel.json                 # SPA rewrites (/* → /index.html)
 │   └── package.json
 │
 ├── firebase/
-│   ├── database.rules.json         # Security rules — read-only clients, server writes,
-│   │                               # presence client-writable, schema validation
+│   ├── database.rules.json         # Security rules — public board, state and signals are
+│   │                               # readable; everything else is server only
 │   ├── firebase.json
 │   └── .firebaserc
 │
@@ -296,7 +333,7 @@ queueless/
 │   ├── visualization/
 │   │   └── charts.py               # 6 matplotlib charts in QueueLess editorial style
 │   ├── notebooks/QueueLess_Analysis.ipynb
-│   ├── models/                     # Serialised regression model (.joblib)
+│   ├── models/                     # Forecast trainer + serialised regression model (.joblib)
 │   ├── data/                       # CSV outputs + chart PNGs
 │   ├── requirements.txt
 │   ├── run_pipeline.py
@@ -313,7 +350,7 @@ queueless/
 └── README.md
 ```
 
-**New modules in v1.4.x** (not exhaustively expanded above):
+**New modules in v1.3.x** (not exhaustively expanded above):
 
 ```
 backend/src/
@@ -331,7 +368,7 @@ frontend/src/
 ├── services/api/        # Modular API client (client, queue, queues, messaging, notifications, assistant, share, files, …) re-exported by api.js
 └── hooks/useQueues.js · utils/queueRegistry.js   # Custom-queue resolution
 
-analytics/models/train_predictor.py   # Trains GradientBoosting + IsolationForest → predictions.json
+analytics/models/train_predictor.py   # Typical visits, arrivals and limits → predictions.json
 ```
 
 ---
@@ -378,19 +415,19 @@ analytics/models/train_predictor.py   # Trains GradientBoosting + IsolationFores
         │  queue/tokens             │  │  (staff_username,     │
         │  queue/announcement       │  │   wait durations,     │
         │  appointments/            │  │   service metrics)    │
-        │  presence/{username}      │  │  (CSV fallback)       │
+        │  queue/board (public)     │  │  (CSV fallback)       │
         │  config/                  │  └──────────┬────────────┘
         │  admins/ (bcrypt hashed)  │             │
         └───────────────────────────┘             ▼
                                        ┌───────────────────────┐
                                        │  Python DM pipeline   │
                                        │  pandas + sklearn     │
-                                       │  R² 0.893 · MAE 2.21m │
+                                       │  R² 0.826 · MAE 2.16m │
                                        │  6 matplotlib charts  │
                                        └───────────────────────┘
 ```
 
-### v1.4.x API surface (all under `/api/v1`)
+### v1.3.x API surface (all under `/api/v1`)
 
 | Module | Endpoints | Auth |
 |---|---|---|
@@ -404,7 +441,7 @@ analytics/models/train_predictor.py   # Trains GradientBoosting + IsolationFores
 | Shared files | `POST/GET /uploads`, `GET /uploads/:id`, `DELETE /uploads/:id` | admin / staff |
 | RBAC + audit | `POST /admin/admins` (role), `PUT /admin/admins/:username/role` (superadmin), `GET /admin/audit` | admin / superadmin |
 
-Message, notification, and file **content is served only via the JWT API**; the Realtime Database holds only **content-free signal nodes** (`messageSignals`, `notificationSignals`) that clients subscribe to for real-time refresh — no Firebase Auth required.
+Message, notification, and file **content is served only via the JWT API**; the Realtime Database holds only **content-free signal nodes** (`signals/messages`, `signals/notifications`) that clients subscribe to for real-time refresh — no Firebase Auth required.
 
 ---
 
@@ -482,8 +519,8 @@ firebase deploy --only database
 | Role-based access control | `requireAdmin` / `requireStaff` / `requireRole(min)` middleware; **Super Admin > Admin > Manager > Staff** hierarchy; per-admin bcrypt accounts; audit log of sensitive actions |
 | AI provider abstraction | `AIProvider` interface with grounded (zero-config) + OpenAI/Groq/OpenRouter/Ollama/Gemini providers, selected via `AI_PROVIDER`; RAG grounding so no operational data is ever fabricated |
 | Capability-based sharing | Secure share links (128-bit random ids) + QR codes, served read-only via the API with expiry/revoke |
-| Firebase Security Rules | Schema-validated RTDB rules — clients read-only, server writes, presence client-writable |
-| Presence detection | Firebase `onDisconnect()` for real-time staff online/offline state |
+| Firebase Security Rules | Browsers read only the public board, state, notice and signals; the server does every write |
+| Presence detection | Staff screens report through the API every 45 s; silence means offline |
 | CI/CD pipelines | GitHub Actions — automated tests, build verification, rules deploy on merge |
 | Atomic multi-path updates | Single Firebase `update()` call for consistent token status transitions |
 | Event-driven architecture | Queue state changes propagate to all connected clients via Firebase push |
@@ -500,7 +537,7 @@ firebase deploy --only database
 | Aggregation & grouping | Peak-hour heatmap by service × weekday × hour; staff performance by username |
 | Trend analysis | 7-day daily token count with rolling average |
 | Feature engineering | Cyclical encoding of hour-of-day (`sin`/`cos`) to preserve continuity across midnight |
-| Supervised learning | `sklearn.LinearRegression` for wait-time prediction — R² = 0.893, MAE = 2.21 min |
+| Supervised learning | `sklearn.LinearRegression` for wait-time prediction — R² = 0.826, MAE = 2.16 min, tested on the newest fifth of the data |
 | Moving-average baseline | Backtest predictor with no data leakage for comparison against regression |
 | Model serialisation | `joblib` saves trained model to `models/` for reuse without retraining |
 | Visualisation | 6 matplotlib charts rendered in QueueLess editorial style |
@@ -515,24 +552,27 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
-| [v1.7.0](CHANGELOG.md#queueless-v170--cosmos) | **Cosmos** | LAN Connectivity & UI Polish | LAN support, interactive UI pass, session expiry, dark-mode fixes, professional repo structure |
-| [v1.6.5](CHANGELOG.md#queueless-v165--aurora) | **Aurora** | Summit | Credits overhaul, documentation refresh, release re-coding |
-| [v1.6.0](CHANGELOG.md#queueless-v160--quasar) | **Quasar** | Forge | LinkedIn-style docked message tray (persistent, live badge) |
-| [v1.5.5](CHANGELOG.md#queueless-v155--pulsar) | **Pulsar** | Insight | Clock-style time pickers, city selection at setup |
-| [v1.5.0](CHANGELOG.md#queueless-v150--orion) | **Orion** | Beacon | Industry-aware analytics, enriched CSV export, proper No-show/Skip button, deployment-gap fix |
-| [v1.4.5](CHANGELOG.md#queueless-v145--zenith) | **Zenith** | Intelligent Collaboration | AI assistant (RAG) + workspace, internal messaging (1:1/group, reactions, receipts, attachments), event bus + notification center, secure sharing + QR, shared files (Spark-free), RBAC + audit log |
-| [v1.4.0](CHANGELOG.md#queueless-v140--polaris) | **Polaris** | Relay | Token referral between counters, custom queue management, live "serving for" timer + next-in-queue, Industry Type rename, trained ML predictions, credits page |
-| [v1.3.5](CHANGELOG.md#queueless-v135--nebula) | **Nebula** | Pulse | Proactive push alerts, per-service pause, re-queue, group tokens, SLA alerts, staff metrics, multi-admin, auto-reset, appointment merge |
-| [v1.3.0](CHANGELOG.md#queueless-v130--eclipse) | **Eclipse** | Crew | Profile management, priority queue engine, 8 new features, 0 vulnerabilities |
-| [v1.2.5](CHANGELOG.md#queueless-v125--comet) | **Comet** | Alive | Analytics report, AI suggestions, dynamic heatmap, UI fixes |
-| [v1.2.0](CHANGELOG.md#queueless-v120--nova) | **Nova** | Sight | Initial release — core queue system, analytics dashboard, staff portal |
+| [v1.8.0](docs/releases/v1.8.0.md) | **Kepler** | Orbit | Several desks on one line, a way back after a missed call, fair turns for priority customers, enforced opening hours and capacity |
+| [v1.7.0](docs/releases/v1.7.0.md) | **Helios** | Voice | Spoken calls on the wall display, Urdu customer pages, running late without losing your number, daily summary email |
+| [v1.6.5](docs/releases/v1.6.5.md) | **Sirius** | Clarity | Private ticket data, steady forecasts on the last 28 days, zero known vulnerabilities, one full-width frame for every page |
+| [v1.6.0](docs/releases/v1.6.0.md) | **Cosmos** | LAN Connectivity & UI Polish | LAN support, interactive UI pass, session expiry, dark-mode fixes, professional repo structure |
+| [v1.5.5](docs/releases/v1.5.5.md) | **Aurora** | Summit | Credits overhaul, documentation refresh, release re-coding |
+| [v1.5.0](docs/releases/v1.5.0.md) | **Quasar** | Forge | LinkedIn-style docked message tray (persistent, live badge) |
+| [v1.4.5](docs/releases/v1.4.5.md) | **Pulsar** | Insight | Clock-style time pickers, city selection at setup |
+| [v1.4.0](docs/releases/v1.4.0.md) | **Orion** | Beacon | Industry-aware analytics, enriched CSV export, proper No-show/Skip button, deployment-gap fix |
+| [v1.3.5](docs/releases/v1.3.5.md) | **Zenith** | Intelligent Collaboration | AI assistant (RAG) + workspace, internal messaging (1:1/group, reactions, receipts, attachments), event bus + notification center, secure sharing + QR, shared files (Spark-free), RBAC + audit log |
+| [v1.3.0](docs/releases/v1.3.0.md) | **Polaris** | Relay | Token referral between counters, custom queue management, live "serving for" timer + next-in-queue, Industry Type rename, trained ML predictions, credits page |
+| [v1.2.5](docs/releases/v1.2.5.md) | **Nebula** | Pulse | Proactive push alerts, per-service pause, re-queue, group tokens, SLA alerts, staff metrics, multi-admin, auto-reset, appointment merge |
+| [v1.2.0](docs/releases/v1.2.0.md) | **Eclipse** | Crew | Profile management, priority queue engine, 8 new features, 0 vulnerabilities |
+| [v1.0.5](docs/releases/v1.0.5.md) | **Comet** | Alive | Analytics report, AI suggestions, dynamic heatmap, UI fixes |
+| [v1.0.0](docs/releases/v1.0.0.md) | **Nova** | Sight | **Pre-release** — core queue system, analytics dashboard, staff portal |
 
 ---
 
 ## 🧪 Testing
 
-The backend ships **48 integration tests** (Jest + Supertest) covering the
-queue engine, referral, custom queues, RBAC, messaging, notifications,
+The backend ships **147 tests** (Jest + Supertest) covering the
+queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
 
@@ -547,10 +587,11 @@ See [docs/Development.md](docs/Development.md).
 
 ## 🛡️ Security
 
-Clients are **read-only** on Firebase RTDB — every write goes through the
-JWT-protected API using the Admin SDK. Message/notification/file content is
-served only after server-side membership + RBAC checks; passwords and PINs
-are bcrypt-hashed; logins, token issuance, and the AI assistant are
+Browsers cannot write to Firebase RTDB; every write goes through the API using
+the Admin SDK. They can read only the queue state, a public board without
+names or ticket ids, the notice and content-free signals. Message/notification/file
+content is served only after server-side membership + RBAC checks; passwords
+and PINs are bcrypt-hashed; logins, token issuance, and the AI assistant are
 rate-limited; sensitive admin actions land in an append-only audit log.
 Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 
@@ -558,13 +599,13 @@ Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 
 | | Name | Role |
 |---|------|------|
-| <img src="https://github.com/SufiyanAasim.png" width="48" height="48" alt="SufiyanAasim" /> | [Mohammad Sufiyan Aasim](https://github.com/SufiyanAasim) | Software Engineer · Data Sciences & AIMLOps |
+| <img src="https://github.com/SufiyanAasim.png" width="48" height="48" alt="SufiyanAasim" /> | [Muhammad Sufiyan Aasim](https://github.com/SufiyanAasim) | Software Engineer · Data Sciences & AIMLOps |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
 
 ## 📄 License
 
-MIT License © 2026 Mohammad Sufiyan Aasim ([@SufiyanAasim](https://github.com/SufiyanAasim)) — see [LICENSE](LICENSE).
+MIT License © 2026 Muhammad Sufiyan Aasim ([@SufiyanAasim](https://github.com/SufiyanAasim)) — see [LICENSE](LICENSE).
 
 ---
 

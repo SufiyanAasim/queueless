@@ -2,7 +2,7 @@
 
 This guide walks you through running every part of the stack on your own machine.
 
-**Prerequisites:** Node.js 20+, Python 3.11+, a Firebase project (Realtime Database enabled), npm
+**Prerequisites:** Node.js 24.12+, Python 3.12+, a Firebase project (Realtime Database enabled), npm
 
 ---
 
@@ -180,8 +180,8 @@ The backend's predictive insights load a compact `predictions.json` artefact. Re
 
 ```bash
 python models/train_predictor.py
-# Trains GradientBoosting (service time) + IsolationForest (anomalies) + seasonal arrivals
-# → analytics/models/predictions.json  (backend falls back to heuristics if absent)
+# Learns typical visits per service and hour, arrivals on a normal day, and upper limits
+# → analytics/models/predictions.json  (the backend uses live figures alone if absent)
 ```
 
 ### What gets generated

@@ -5,8 +5,8 @@ QueueLess is a cloud-native monorepo with four independently deployed modules.
 ## Module map
 
 ```
-frontend/   React 18 + Vite SPA ──────────▶ Vercel   (static + CDN)
-backend/    Node 20 + Express REST API ───▶ Render   (web service)
+frontend/   React 19 + Vite SPA ──────────▶ Vercel   (static + CDN)
+backend/    Node 22 + Express REST API ───▶ Render   (web service)
 firebase/   RTDB rules + Cloud Functions ─▶ Firebase (Spark plan)
 analytics/  Python pandas + scikit-learn ─▶ CI artifact (predictions.json)
 ```
@@ -29,16 +29,19 @@ Customer browser ──REST──▶ Express API ──Admin SDK──▶ Fireba
 ```
 
 - **Firebase RTDB** is the operational store: queue state, tokens, staff,
-  admins, custom queues, presence, appointments, config.
-- **Clients never write RTDB** — writes go through the JWT API; security
-  rules enforce read-only (plus presence).
+  admins, custom queues, appointments, config.
+- **Browsers cannot write to RTDB at all.** Every write goes through the API.
+- **Browsers can read four nodes only**: `queue/state`, `queue/board`,
+  `queue/announcement` and `signals`. The board lists active tokens by number,
+  with their counter, status, times and place in line. Names, notes, emails and ticket ids
+  stay in `queue/tokens`, which only the API reads.
 - **MongoDB + CSV** are the analytical event log (dual-write, both optional).
 
 ## Real-time model (no Firebase Auth required)
 
 Content-bearing collections (messages, notifications, shared files, AI
 conversations) are **not client-readable**. Clients subscribe to
-content-free *signal nodes* (`messageSignals/*`, `notificationSignals/*`);
+content-free *signal nodes* (`signals/messages`, `signals/notifications`);
 on a bump they refetch through the authenticated API, which enforces
 membership/RBAC server-side.
 
@@ -55,11 +58,17 @@ ai/      AIProvider abstraction (grounded default + OpenAI/Groq/Ollama/
          OpenRouter/Gemini) + RAG retrieval layer
 ```
 
+The order of the line (`services/line.service.js`) and the opening rules
+(`services/availability.service.js`) are pure functions. The frontend repeats
+them in `utils/tokens.js` and `utils/availability.js`: change both together.
+
 ## RBAC
 
 `superadmin > admin > manager` (admin tier) + `staff`. The bootstrap admin
 is auto-promoted to superadmin. `requireRole(min)` guards account/role
-management; sensitive actions append to the audit log.
+management; sensitive actions append to the audit log. Each request checks
+that the account still exists and still has its role, so a removed person
+loses access within seconds and a new password ends every other session.
 
 ## AI assistant
 
@@ -71,11 +80,16 @@ The assistant never fabricates operational figures.
 
 ## ML pipeline
 
-`analytics/models/train_predictor.py` trains service-time
-(GradientBoosting), arrival (seasonal), and anomaly (IsolationForest)
-models and exports a compact `predictions.json`. The backend loads it
-(mtime-cached, with a copy shipped in `backend/models/`) and falls back to
-explainable heuristics when absent — deterministic, cold-start safe.
+`analytics/models/train_predictor.py` learns three things from the event log:
+the typical visit per service and local hour, the tokens an hour brings on a
+normal day, and upper limits for waits and visits. Gradient boosting is used
+for the first only when it beats the typical visit on the newest fifth of the
+data. Hours nobody visited are left out rather than guessed.
+
+The result is a compact `predictions.json` (`schemaVersion: 2`). The backend
+loads it (mtime-cached, with a copy shipped in `backend/models/`) and blends it
+with the last 28 days of live visits, which count for more as they build up.
+The shipped copy is trained on simulated visits and says so in its `source`.
 
 ## Free-tier constraints (deliberate)
 

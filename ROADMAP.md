@@ -1,12 +1,13 @@
 # Roadmap
 
-Planned direction after **v1.7.0 "Cosmos"**. Order and scope may change;
+Planned direction after **v1.8.0 "Kepler"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
 
 - **LAN QR codes** — display-board QR codes that encode the LAN IP
   automatically (base LAN access shipped in Cosmos).
+- **Opening hours per weekday** — with closed days and holidays.
 - **Per-queue analytics depth** — day/week/month trend views per counter,
   exportable per-queue reports.
 - **Notification preferences** — per-user mute/category controls in the
@@ -20,7 +21,7 @@ items graduate into GitHub milestones when work begins.
   branches/orgs with isolated queues, staff, and analytics.
 - **Deeper ML** — arrival forecasting surfaced on the dashboard,
   anomaly alerts wired into the Notification Center.
-- **Localisation** — Urdu and other language packs for customer-facing
+- **More languages** — further packs beside Urdu for customer-facing
   screens.
 
 ## Long term
@@ -33,6 +34,12 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Several desks on one line, missed calls, fair turns, opening hours and
+  capacity, usual busy hours (Kepler)
+- ✅ Voice calls, Urdu customer pages, running late, daily summary email
+  (Helios)
+- ✅ Private ticket data, steady forecasts, updated dependencies, one frame
+  for every page (Sirius)
 - ✅ LAN connectivity, interactive UI pass, session expiry, dark-mode
   fixes, professional repo structure (Cosmos)
 - ✅ Industry-aware analytics, docked message tray, credits overhaul

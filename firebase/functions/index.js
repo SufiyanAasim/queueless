@@ -19,10 +19,11 @@
  */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { logger } = require('firebase-functions/v2');
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
 
-admin.initializeApp();
-const db = admin.database();
+initializeApp();
+const db = getDatabase();
 
 const TOKEN_STATUS_WAITING = 'waiting';
 const TOKEN_STATUS_EXPIRED = 'expired';
@@ -60,6 +61,8 @@ exports.expireStaleTokens = onSchedule(
     for (const t of expirations) {
       updates[`queue/tokens/${t.id}/status`] = TOKEN_STATUS_EXPIRED;
       updates[`queue/tokens/${t.id}/expiredAt`] = now;
+      // The public copy lists active tokens only (see backend board.service.js).
+      updates[`queue/board/n${t.number}`] = null;
     }
     await db.ref().update(updates);
 

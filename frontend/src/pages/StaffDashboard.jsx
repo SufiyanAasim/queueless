@@ -1,342 +1,193 @@
-import { useState } from 'react';
-import { Navigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useStaff } from '../context/StaffContext.jsx';
-import { useQueueState } from '../hooks/useQueueState.js';
+import { useLiveQueue } from '../hooks/useLiveQueue.js';
 import { usePresence } from '../hooks/usePresence.js';
+import { useQueues } from '../hooks/useQueues.js';
+import { apiStaffQueue, apiStaffProfile, apiStaffCallNext, apiStaffSetDesk, apiStaffSkipToken, apiStaffTokenAction, apiSetStaffTokenNote, apiStaffReferToken } from '../services/api.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
-import { getServiceLabel, getServices } from '../utils/industry.js';
-import { apiStaffCallNext, apiSkipToken, apiSetStaffTokenNote, apiStaffReferToken } from '../services/api.js';
-import StatusBadge from '../components/StatusBadge.jsx';
-import LiveTimer from '../components/LiveTimer.jsx';
+import { apiError, calledFor, clockTime, deskName, formatMinutes, isPriorityTier, tokenCode, waitedFor, waitingFor } from '../utils/tokens.js';
+import DeskField from '../components/DeskField.jsx';
+import LiveTimer, { useNow } from '../components/LiveTimer.jsx';
+import ReferForm from '../components/ReferForm.jsx';
+import TokenNote from '../components/TokenNote.jsx';
+import { Chip, Notice, Page, PageHeader, TierChip } from '../components/ui.jsx';
+
+const MISSED_SHOWN = 8;
+const MISSED_MS = 30 * 60_000;
 
 export default function StaffDashboard() {
-  const { staff, logout } = useStaff();
+  const { staff, updateStaff } = useStaff();
+  const { services, labelOf, industry } = useQueues();
   const cfg = useAppConfig();
-  const { state, tokens, announcement } = useQueueState();
-  const [busy, setBusy] = useState(false);
-  const [skipBusy, setSkipBusy] = useState(false);
-  const [err, setErr] = useState(null);
-  const [note, setNote] = useState('');
-  const [noteSaving, setNoteSaving] = useState(false);
-  const [noteSaved, setNoteSaved] = useState(false);
-  const [showRefer, setShowRefer] = useState(false);
-  const [referTo, setReferTo] = useState('');
-  const [referReason, setReferReason] = useState('');
-  const [referBusy, setReferBusy] = useState(false);
+  const { state, tokens, announcement, loading, isLive, refresh } = useLiveQueue(apiStaffQueue, Boolean(staff));
+  const now = useNow(15_000);
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
 
-  usePresence(staff?.username, staff?.service);
+  usePresence(staff?.username);
+
+  // The counter may have been reassigned since this person signed in.
+  const signedIn = Boolean(staff);
+  useEffect(() => {
+    if (!signedIn) return;
+    apiStaffProfile()
+      .then(p => updateStaff({ service: p.service, desk: p.desk, displayName: p.displayName }))
+      .catch(e => { if (e.response?.status === 404) setError('This account is no longer active. Ask an admin for access.'); });
+  }, [signedIn, updateStaff]);
 
   if (!staff) return <Navigate to="/staff/login" replace />;
 
-  const myService = staff.service;
-  const serviceLabel = getServiceLabel(myService, cfg.industry);
-  const tokenList = Object.values(tokens || {});
-  const isPriorityTier = (t) => t.priority === 'priority' || t.referred === true;
+  const service = staff.service;
+  const desk = staff.desk || null;
+  const here = calledFor(tokens, service);
+  const called = here.find(t => (t.desk ?? null) === desk) || null;
+  const others = here.filter(t => t !== called);
+  const waiting = waitingFor(tokens, service, cfg, state);
+  const missed = tokens
+    .filter(t => t.status === 'expired' && t.skippedAt && !t.requeued && t.service === service && now - t.skippedAt < MISSED_MS)
+    .sort((a, b) => b.skippedAt - a.skippedAt).slice(0, MISSED_SHOWN);
+  const next = waiting[0] || null;
+  const elsewhere = cfg.priorityRatio ? 0 : tokens.filter(t => t.status === 'waiting' && isPriorityTier(t) && t.service !== service).length;
+  const paused = state?.status === 'paused';
+  const counterPaused = Boolean(state?.pausedServices?.includes(service));
+  const code = (t) => tokenCode(t, industry);
 
-  // Counters this staff member can refer a patient to (everything except their own).
-  const referOptions = getServices(cfg.industry).filter(s => s.id !== myService);
-
-  const called = tokenList.find(t => t.status === 'called' && t.service === myService) || null;
-  const waiting = tokenList
-    .filter(t => t.status === 'waiting' && t.service === myService)
-    .sort((a, b) => {
-      const ap = isPriorityTier(a), bp = isPriorityTier(b);
-      if (ap && !bp) return -1;
-      if (!ap && bp) return 1;
-      return a.number - b.number;
-    });
-
-  const priorityWaiting = tokenList.filter(
-    t => t.status === 'waiting' && isPriorityTier(t) && t.service !== myService
-  );
-
-  const isPaused = state?.status === 'paused';
-
-  const handleCallNext = async () => {
-    setBusy(true);
-    setErr(null);
-    setNote('');
-    setNoteSaved(false);
-    try {
-      await apiStaffCallNext();
-    } catch (e) {
-      const code = e.response?.data?.code;
-      if (code === 'PRIORITY_BLOCKING') {
-        setErr('Priority customers are waiting across other counters. Serve them first.');
-      } else {
-        setErr(e.response?.data?.error || 'Action failed.');
-      }
-    } finally {
-      setBusy(false);
-    }
+  const run = async (name, fn, fallback) => {
+    setBusy(name);
+    setError(null);
+    try { await fn(); await refresh(); }
+    catch (e) { setError(apiError(e, fallback)); }
+    finally { setBusy(null); }
   };
 
-  const handleSkip = async () => {
-    if (!called) return;
-    if (!window.confirm('Mark this token as no-show?')) return;
-    setSkipBusy(true);
-    setErr(null);
-    try {
-      await apiSkipToken(called.id);
-      setNote('');
-    } catch (e) {
-      setErr(e.response?.data?.error || 'Could not skip.');
-    } finally {
-      setSkipBusy(false);
-    }
+  const callNext = () => run('call', apiStaffCallNext, 'The next customer could not be called.');
+  const act = (action, t, fallback) => run(action, () => apiStaffTokenAction(action, t.id), fallback);
+  const saveDesk = async (value) => { updateStaff({ desk: (await apiStaffSetDesk(value)).desk }); await refresh(); };
+  const noShow = () => {
+    if (window.confirm(`Mark ${code(called)} as a no-show?`)) run('skip', () => apiStaffSkipToken(called.id), 'The token could not be updated.');
   };
 
-  const handleRefer = async () => {
-    if (!called || !referTo) return;
-    setReferBusy(true);
-    setErr(null);
-    try {
-      await apiStaffReferToken(called.id, referTo, referReason.trim() || null);
-      setShowRefer(false);
-      setReferTo('');
-      setReferReason('');
-      setNote('');
-    } catch (e) {
-      setErr(e.response?.data?.error || 'Could not refer this patient.');
-    } finally {
-      setReferBusy(false);
-    }
-  };
-
-  const handleSaveNote = async () => {
-    if (!called || !note.trim()) return;
-    setNoteSaving(true);
-    try {
-      await apiSetStaffTokenNote(called.id, note.trim());
-      setNoteSaved(true);
-      setTimeout(() => setNoteSaved(false), 2000);
-    } catch {
-      // silently fail — note is non-critical
-    } finally {
-      setNoteSaving(false);
-    }
-  };
+  const action = called ? (next ? `Finish and call ${code(next)}` : 'Finish this visit') : (next ? `Call ${code(next)}` : 'No one is waiting');
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-10">
-      {/* Announcement */}
-      {announcement?.message && (
-        <div className="mb-6 p-4 border border-warn bg-warn/5 text-warn text-sm font-medium">
-          {announcement.message}
-        </div>
-      )}
+    <Page>
+      <PageHeader title={labelOf(service)} sub={<>{waiting.length} waiting<span className="lg:hidden">, signed in as {staff.displayName || staff.username}</span></>}>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          My desk <DeskField value={desk} label="My desk" save={saveDesk} onError={setError} className="!w-24" />
+        </label>
+        {!loading && <Chip tone={paused || counterPaused ? 'warn' : 'success'}>{paused || counterPaused ? 'Paused' : 'Open'}</Chip>}
+      </PageHeader>
 
-      {/* Priority alert from other services */}
-      {priorityWaiting.length > 0 && (
-        <div className="mb-6 p-4 border border-warn bg-warn/5 text-warn text-sm flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-warn animate-pulse shrink-0" />
-          {priorityWaiting.length} priority customer{priorityWaiting.length > 1 ? 's' : ''} waiting at other counters.
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
-        <div>
-          <div className="label">{cfg.orgName} · Staff</div>
-          <h1 className="font-display text-4xl tracking-tightest leading-none mt-1">
-            {staff.displayName || staff.username}
-          </h1>
-          <p className="text-sm text-graphite mt-1">Assigned: <span className="font-medium text-ink">{serviceLabel}</span></p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-xs text-success">
-            <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-            Online
-          </span>
-          <StatusBadge status={state?.status || 'running'} />
-          <Link to="/staff/profile" className="btn-secondary text-xs">Profile</Link>
-          <button onClick={logout} className="btn-secondary text-xs">Sign out</button>
-        </div>
+      <div className="space-y-2 mb-4 empty:hidden">
+        {announcement?.message && <Notice><span className="font-semibold">Notice: </span>{announcement.message}</Notice>}
+        {!isLive && <Notice>Live updates are off. This page refreshes every few seconds instead.</Notice>}
+        {paused && <Notice>An admin paused the queue. You can call customers once it opens again.</Notice>}
+        {!paused && counterPaused && <Notice>An admin paused this counter.</Notice>}
+        {elsewhere > 0 && <Notice>{elsewhere} priority {elsewhere === 1 ? 'customer is' : 'customers are'} waiting at other counters and will be called before regular tokens.</Notice>}
+        {error && <Notice tone="error">{error}</Notice>}
       </div>
 
-      {isPaused && (
-        <div className="mb-6 p-4 border border-warn bg-warn/5 text-warn text-sm">
-          Queue is paused. Contact admin to resume.
-        </div>
-      )}
-
-      {/* Now serving */}
-      <div className="border border-rule bg-cream p-6 mb-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="label">Now serving</div>
-          {called && (
-            <button
-              onClick={handleSkip}
-              disabled={skipBusy}
-              className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 border border-accent/50 text-accent font-medium hover:bg-accent hover:text-paper transition-colors disabled:opacity-40"
-            >
-              <span aria-hidden="true">⊘</span> {skipBusy ? 'Marking…' : 'No-show / Skip'}
+      <div className="grid lg:grid-cols-[1.5fr_1fr] gap-4 items-start">
+        <section aria-label="Now serving" className="panel p-5 sm:p-6">
+          <div className="flex justify-between gap-3 text-sm">
+            <h2 className="font-semibold">Now serving</h2>
+            {called && <span className="text-graphite">At counter <LiveTimer since={called.calledAt} />{called.recalls > 0 && `, called ${called.recalls + 1} times`}</span>}
+          </div>
+          {called ? (
+            <>
+              <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3">
+                <div className="text-[84px] sm:text-[108px] leading-none font-semibold tracking-[-0.05em] text-accent">{code(called)}</div>
+                <div className="min-w-0">
+                  <div className="text-xl font-semibold break-words">{called.patientName || 'No name given'}</div>
+                  <div className="text-graphite">
+                    Waited {formatMinutes((called.calledAt - called.issuedAt) / 1000)}{called.groupSize > 1 && `, group of ${called.groupSize}`}
+                  </div>
+                  <div className="mt-2"><TierChip token={called} /></div>
+                </div>
+              </div>
+              {called.referralReason && <p className="mt-4 tile px-4 py-2.5 text-sm"><span className="font-semibold">Why they were referred: </span>{called.referralReason}</p>}
+              <div className="mt-5 pt-5 border-t border-rule space-y-4">
+                <TokenNote key={called.id} token={called} save={apiSetStaffTokenNote} onDone={refresh} />
+                <ReferForm
+                  key={`refer-${called.id}`} busy={busy === 'refer'}
+                  options={services.filter(s => s.id !== service && !state?.pausedServices?.includes(s.id))}
+                  onRefer={(to, reason) => run('refer', () => apiStaffReferToken(called.id, to, reason), 'The customer could not be referred.')}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="py-14 text-center text-graphite">{next ? 'Ready when you are.' : 'Nobody is at your counter.'}</p>
+          )}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button onClick={callNext} disabled={busy !== null || paused || counterPaused || (!next && !called)} className="btn-primary btn-lg flex-1 min-w-[220px]">
+              {busy === 'call' ? 'Working…' : action}
+            </button>
+            {called && <button onClick={() => act('recall', called, 'The number could not be called again.')} disabled={busy !== null} className="btn-secondary btn-lg">{busy === 'recall' ? 'Calling…' : 'Call again'}</button>}
+            {called && <button onClick={noShow} disabled={busy !== null} className="btn-secondary btn-lg">{busy === 'skip' ? 'Saving…' : 'No show'}</button>}
+          </div>
+          {called && next && (
+            <button onClick={() => act('finish', called, 'The visit could not be finished.')} disabled={busy !== null} className="btn-text mt-3 underline underline-offset-[3px]">
+              Finish this visit without calling anyone
             </button>
           )}
-        </div>
-        {called ? (
-          <>
-            <div className="flex items-center gap-6">
-              <div className="font-display text-token leading-none tracking-tightest text-accent num">
-                {String(called.number).padStart(2, '0')}
-              </div>
-              <div className="text-sm text-graphite">
-                <span className="flex gap-1.5 mb-1">
-                  {called.priority === 'priority' && (
-                    <span className="text-xs text-warn font-medium">Priority</span>
-                  )}
-                  {called.referred && (
-                    <span className="text-xs text-accent font-medium">Referred</span>
-                  )}
-                </span>
-                {called.patientName && (
-                  <span className="block text-ink font-medium mb-1">{called.patientName}</span>
-                )}
-                Called at {new Date(called.calledAt).toLocaleTimeString()}
-                <div className="mt-1">
-                  <span className="label block text-[10px]">Serving for</span>
-                  <LiveTimer since={called.calledAt} className="text-ink font-medium" />
-                </div>
-                {called.referralReason && (
-                  <div className="mt-1 text-xs text-graphite italic">Referral note: {called.referralReason}</div>
-                )}
-                {called.note && (
-                  <div className="mt-1 text-xs text-graphite italic">Note: {called.note}</div>
-                )}
-              </div>
-            </div>
+        </section>
 
-            {/* Note input */}
-            <div className="mt-4 flex gap-2">
-              <input
-                type="text"
-                value={note}
-                onChange={e => setNote(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSaveNote()}
-                placeholder="Add a note for this customer…"
-                maxLength={120}
-                className="flex-1 border border-rule bg-paper px-3 py-2 text-sm focus:outline-none focus:border-ink"
-              />
-              <button
-                onClick={handleSaveNote}
-                disabled={noteSaving || !note.trim()}
-                className="btn-secondary text-xs px-3 disabled:opacity-40"
-              >
-                {noteSaved ? 'Saved!' : noteSaving ? '…' : 'Save'}
-              </button>
-            </div>
-
-            {/* Refer / transfer this patient to another counter */}
-            {referOptions.length > 0 && (
-              <div className="mt-3">
-                {!showRefer ? (
-                  <button
-                    onClick={() => setShowRefer(true)}
-                    className="text-xs px-3 py-1.5 border border-accent/40 text-accent hover:bg-accent hover:text-paper transition-colors"
-                  >
-                    Refer to another counter →
-                  </button>
-                ) : (
-                  <div className="border border-accent/30 bg-accent/5 p-3 space-y-2">
-                    <span className="label block">Refer this patient to</span>
-                    <select
-                      value={referTo}
-                      onChange={e => setReferTo(e.target.value)}
-                      className="w-full border border-rule bg-paper px-2 py-1.5 text-sm focus:outline-none focus:border-ink"
-                    >
-                      <option value="">Select counter…</option>
-                      {referOptions.map(s => (
-                        <option key={s.id} value={s.id}>{getServiceLabel(s.id, cfg.industry)}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={referReason}
-                      onChange={e => setReferReason(e.target.value)}
-                      placeholder="Reason (optional) — e.g. needs eye exam"
-                      maxLength={300}
-                      className="w-full border border-rule bg-paper px-2 py-1.5 text-sm focus:outline-none focus:border-ink"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        onClick={handleRefer}
-                        disabled={referBusy || !referTo}
-                        className="btn-primary text-xs px-3 py-1.5 disabled:opacity-40"
-                      >
-                        {referBusy ? 'Referring…' : 'Refer'}
-                      </button>
-                      <button
-                        onClick={() => { setShowRefer(false); setReferTo(''); setReferReason(''); }}
-                        className="btn-secondary text-xs px-3 py-1.5"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="text-graphite text-center py-6">
-            <div className="font-display text-5xl text-ash">—</div>
-            <div className="mt-2 text-sm">No token currently called</div>
-          </div>
+        <div className="space-y-4 min-w-0">
+        {others.length > 0 && (
+          <section aria-label="Other desks" className="panel overflow-hidden">
+            <h2 className="px-5 pt-4 pb-3 font-semibold">Other desks</h2>
+            <ul className="rows border-t border-rule">
+              {others.map(t => (
+                <li key={t.id} className="px-5 py-2.5 flex items-center gap-4 text-sm">
+                  <span className="w-20 text-base font-semibold">{code(t)}</span>
+                  <span className="flex-1 min-w-0 truncate">{t.desk ? deskName(t.desk) : 'No desk set'}</span>
+                  <LiveTimer since={t.calledAt} className="text-[13px] text-graphite" />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </div>
-
-      {/* Next in queue */}
-      {waiting.length > 0 && (
-        <div className="mb-3 flex items-center justify-between px-4 py-3 border border-accent/30 bg-accent/5">
-          <div>
-            <span className="label block text-[10px] text-accent">Next in Queue</span>
-            <span className="font-display text-2xl num">
-              {getServiceLabel(myService, cfg.industry).slice(0, 1).toUpperCase()}-{String(waiting[0].number).padStart(3, '0')}
-            </span>
-          </div>
-          <div className="text-right text-xs text-graphite">
-            {waiting[0].patientName && <div className="text-ink font-medium">{waiting[0].patientName}</div>}
-            {(waiting[0].priority === 'priority' || waiting[0].referred) && (
-              <span className="text-accent font-medium">{waiting[0].referred ? 'Referred' : 'Priority'}</span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Call Next */}
-      <button
-        onClick={handleCallNext}
-        disabled={busy || isPaused || waiting.length === 0}
-        className="btn-primary w-full text-lg py-4 mb-2"
-      >
-        {busy ? 'Working…' : waiting.length === 0 ? 'No one waiting' : `Call Next — ${waiting.length} waiting`}
-      </button>
-
-      {err && <p className="text-accent text-sm mb-4">{err}</p>}
-
-      {/* Waiting list */}
-      <div className="mt-6">
-        <div className="label mb-3">Waiting ({waiting.length})</div>
-        {waiting.length === 0 ? (
-          <div className="text-center py-10 text-graphite border border-rule">Queue is empty</div>
-        ) : (
-          <div className="border border-rule divide-y divide-rule bg-cream">
-            {waiting.map((t, i) => (
-              <div key={t.id} className={`px-4 py-3 flex items-center justify-between text-sm ${t.referred ? 'bg-accent/5' : t.priority === 'priority' ? 'bg-warn/5' : ''}`}>
-                <div className="flex items-center gap-3">
-                  <span className="font-display text-2xl num">{String(t.number).padStart(2, '0')}</span>
-                  {t.priority === 'priority' && <span className="text-xs text-warn font-bold">P</span>}
-                  {t.referred && <span className="text-xs text-accent font-bold" title="Referred">R</span>}
-                  {t.patientName && <span className="text-xs text-ink truncate max-w-[120px]">{t.patientName}</span>}
-                  {t.note && <span className="text-xs text-graphite italic truncate max-w-[120px]">{t.note}</span>}
-                </div>
-                <span className="text-graphite font-mono text-xs">{new Date(t.issuedAt).toLocaleTimeString()}</span>
-                <span className="font-medium">#{i + 1}</span>
-              </div>
-            ))}
-          </div>
+        <section aria-label="Up next" className="panel overflow-hidden">
+          <h2 className="px-5 pt-4 pb-3 font-semibold">Up next</h2>
+          {waiting.length === 0 ? (
+            <p className="px-5 pb-6 text-sm text-graphite">The line is empty.</p>
+          ) : (
+            <ol className="rows border-t border-rule max-h-[560px] overflow-y-auto">
+              {waiting.map(t => (
+                <li key={t.id} className="px-5 py-3 flex items-center gap-4">
+                  <span className="w-20 text-xl font-semibold tracking-[-0.03em]">{code(t)}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium truncate">{t.patientName || 'No name given'}</span>
+                    {t.note && <span className="block text-[13px] text-graphite truncate">{t.note}</span>}
+                  </span>
+                  <TierChip token={t} />
+                  <span className="text-[13px] text-graphite whitespace-nowrap">{waitedFor(t, now)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        {missed.length > 0 && (
+          <section aria-label="Missed their call" className="panel overflow-hidden">
+            <h2 className="px-5 pt-4 font-semibold">Missed their call</h2>
+            <p className="px-5 pb-3 text-[13px] text-graphite">Bring someone back and they are next, with the same number.</p>
+            <ul className="rows border-t border-rule">
+              {missed.map(t => (
+                <li key={t.id} className="px-5 py-2.5 flex items-center gap-4 text-sm">
+                  <span className="w-20 text-base font-semibold">{code(t)}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block truncate font-medium">{t.patientName || 'No name given'}</span>
+                    <span className="block text-[13px] text-graphite">Missed at {clockTime(t.skippedAt)}</span>
+                  </span>
+                  <button onClick={() => act('return', t, 'The customer could not be brought back.')} disabled={busy !== null} className="btn-secondary btn-sm">Bring back</button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }

@@ -1,7 +1,7 @@
 """
 MongoDB Atlas connector.
 
-Owner: Sufiyan (Data Collection & Storage - DM Module 1).
+Owner: Muhammad Sufiyan Aasim (Data Collection & Storage - DM Module 1).
 
 Optional cloud-database backend for queue events. The backend (Node.js) can
 be configured to dual-write into MongoDB instead of CSV by setting

@@ -1,33 +1,33 @@
 """
-Offline predictive-model trainer for QueueLess (v1.4.0).
+Offline predictive-model trainer for QueueLess.
 
-Reads the queue event log (data/queue_events.csv) and trains practical,
-explainable models, then exports a single compact JSON artefact
-(models/predictions.json) that the always-on Node backend
-(prediction.service.js) loads to serve trained predictions. The Node side falls
-back to rule-based heuristics whenever this artefact is missing or stale, so the
-system degrades gracefully and never emits fabricated predictions.
+Reads the queue event log (data/queue_events.csv) and exports one compact JSON
+file (models/predictions.json) that the Node backend (prediction.service.js)
+blends with live figures. The backend works without it.
 
-Models:
-  * Service-time   — GradientBoostingRegressor over (service, hour, weekday,
-                     queue_length); exported as a (service × hour) lookup grid.
-  * Arrival rate   — seasonal averages of token_issued volume by hour and by
-                     (weekday, hour) — the basis for congestion forecasting.
-  * Anomaly bounds — IsolationForest-derived (with IQR fallback) upper bounds on
-                     wait/service durations, used to flag outliers.
+What it learns:
+  * Service time   — typical seconds per visit, by service and local hour.
+  * Arrivals       — tokens per hour on a normal day, by hour and by weekday.
+  * Anomaly bounds — upper limits on wait and service durations.
 
-Robustness: missing values are dropped per-feature, durations are IQR-clipped to
-mitigate outliers before averaging, a time-ordered split avoids look-ahead
-leakage, and everything degrades to simple statistics under cold-start.
+How it is kept steady:
+  * Hours are local hours, the same clock the backend uses.
+  * Nothing is exported for an hour nobody visited. A tree model asked about an
+    unseen hour just repeats its nearest edge, however odd that edge is.
+  * Hours with few visits are pulled towards the service's own typical visit.
+  * Gradient boosting is used only if it beats the plain typical visit on the
+    most recent fifth of the data, which it has not been trained on.
+  * Arrivals are averaged over every open day, counting quiet hours as zero.
 
 Run:
     cd analytics
     python models/train_predictor.py
-    python models/train_predictor.py --min-samples 50
+    python models/train_predictor.py --source simulated
 """
 from __future__ import annotations
 import argparse
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,32 +36,21 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 ANALYTICS = HERE.parent
+sys.path.insert(0, str(ANALYTICS))
+
+from localtime import local_datetimes  # noqa: E402
+
 RAW_CSV = ANALYTICS / "data" / "queue_events.csv"
 ARTEFACT = HERE / "predictions.json"
 
-# Below this many usable rows we treat the system as cold-start and export
-# simple averages rather than a fitted model.
-DEFAULT_MIN_SAMPLES = 40
+# Must match MODEL_SCHEMA in backend/src/services/prediction.service.js.
+SCHEMA_VERSION = 2
 
-
-def _iqr_clip(series: pd.Series) -> pd.Series:
-    """Clip a numeric series to [Q1-1.5*IQR, Q3+1.5*IQR] to tame outliers."""
-    s = pd.to_numeric(series, errors="coerce").dropna()
-    if len(s) < 4:
-        return s
-    q1, q3 = s.quantile(0.25), s.quantile(0.75)
-    iqr = q3 - q1
-    if iqr <= 0:
-        return s
-    return s.clip(lower=q1 - 1.5 * iqr, upper=q3 + 1.5 * iqr)
-
-
-def _confidence(n: int) -> str:
-    if n >= 200:
-        return "high"
-    if n >= DEFAULT_MIN_SAMPLES:
-        return "medium"
-    return "low"
+DEFAULT_MIN_SAMPLES = 100
+MIN_HOUR_VISITS = 3          # fewer visits than this in an hour: say nothing
+SHRINK_VISITS = 15           # visits needed before an hour counts half for itself
+MAX_VISIT_SECONDS = 2 * 60 * 60
+HOUR_RANGE = (0.67, 1.5)     # an hour may differ from the typical visit by this much
 
 
 def load_events(csv_path: Path) -> pd.DataFrame:
@@ -70,153 +59,154 @@ def load_events(csv_path: Path) -> pd.DataFrame:
     df = pd.read_csv(csv_path)
     if df.empty or "event_type" not in df.columns:
         return pd.DataFrame()
-    df["timestamp"] = pd.to_numeric(df.get("timestamp"), errors="coerce")
-    df = df.dropna(subset=["timestamp"])
-    dt = pd.to_datetime(df["timestamp"], unit="ms", errors="coerce")
-    df["hour"] = dt.dt.hour
-    df["weekday"] = dt.dt.weekday
-    df["service"] = df.get("service", "general").fillna("general")
+    df["timestamp"] = pd.to_numeric(df["timestamp"], errors="coerce")
+    df = df.dropna(subset=["timestamp"]).copy()
+    local = local_datetimes(df["timestamp"])
+    df["hour"] = local.dt.hour
+    df["weekday"] = local.dt.day_of_week
+    df["date"] = local.dt.date
+    df["service"] = df["service"].fillna("general")
     return df
 
 
-def train_service_time(df: pd.DataFrame, min_samples: int) -> dict:
-    """Return {byService, byServiceHour, model, samples} for service durations."""
-    served = df[df["event_type"] == "token_served"].copy()
-    served["service_duration_seconds"] = pd.to_numeric(
-        served.get("service_duration_seconds"), errors="coerce")
-    served = served.dropna(subset=["service_duration_seconds", "hour", "weekday"])
-    served = served[served["service_duration_seconds"] > 0]
+def clean_visits(df: pd.DataFrame) -> pd.DataFrame:
+    """Finished visits with a believable length, oldest first."""
+    visits = df[df["event_type"] == "token_served"].copy()
+    visits["seconds"] = pd.to_numeric(visits["service_duration_seconds"], errors="coerce")
+    visits = visits[visits["seconds"].between(1, MAX_VISIT_SECONDS)]
+    # Long tails are normal here, so only the far end is trimmed, per service.
+    if len(visits):
+        q1 = visits.groupby("service")["seconds"].transform(lambda s: s.quantile(0.25))
+        q3 = visits.groupby("service")["seconds"].transform(lambda s: s.quantile(0.75))
+        visits["seconds"] = visits["seconds"].clip(upper=q3 + 3 * (q3 - q1))
+    return visits.sort_values("timestamp")
 
-    out = {"byService": {}, "byServiceHour": {}, "model": "average", "samples": int(len(served))}
-    if served.empty:
+
+def _boosted():
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import GradientBoostingRegressor
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder
+    return Pipeline([
+        ("pre", ColumnTransformer(
+            [("svc", OneHotEncoder(handle_unknown="ignore"), ["service"])], remainder="passthrough")),
+        # Absolute error targets the median, so a few slow visits do not lift it.
+        ("gbr", GradientBoostingRegressor(
+            loss="absolute_error", n_estimators=80, max_depth=2, learning_rate=0.05,
+            min_samples_leaf=15, subsample=0.8, random_state=42)),
+    ])
+
+
+def _hour_medians(visits: pd.DataFrame) -> dict:
+    return visits.groupby(["service", "hour"])["seconds"].median().to_dict()
+
+
+def train_service_time(visits: pd.DataFrame, min_samples: int) -> dict:
+    out = {"byService": {}, "byServiceHour": {}, "model": "typical-visit",
+           "samples": int(len(visits)), "validation": None}
+    if visits.empty:
         return out
 
-    # Robust per-service averages (always available).
-    for svc, g in served.groupby("service"):
-        clipped = _iqr_clip(g["service_duration_seconds"])
-        if len(clipped) == 0:
-            continue
+    typical = visits.groupby("service")["seconds"].median()
+    for svc, g in visits.groupby("service"):
         out["byService"][str(svc)] = {
-            "avgSeconds": round(float(clipped.mean()), 1),
-            "p50Seconds": round(float(clipped.median()), 1),
-            "samples": int(len(clipped)),
+            "typicalSeconds": round(float(typical[svc]), 1),
+            "samples": int(len(g)),
         }
 
-    # Fitted model → export a (service × hour) prediction grid.
-    if len(served) >= min_samples:
-        try:
-            from sklearn.ensemble import GradientBoostingRegressor
-            from sklearn.preprocessing import OneHotEncoder
-            from sklearn.compose import ColumnTransformer
-            from sklearn.pipeline import Pipeline
-
-            served = served.sort_values("timestamp")
-            served["service_duration_seconds"] = _iqr_clip(
-                served["service_duration_seconds"]).reindex(served.index).fillna(
-                served["service_duration_seconds"].median())
-
-            X = served[["service", "hour", "weekday", "queue_length"]].copy()
-            X["queue_length"] = pd.to_numeric(X["queue_length"], errors="coerce").fillna(0)
-            y = served["service_duration_seconds"].values
-
-            pre = ColumnTransformer(
-                [("svc", OneHotEncoder(handle_unknown="ignore"), ["service"])],
-                remainder="passthrough",
-            )
-            model = Pipeline([
-                ("pre", pre),
-                ("gbr", GradientBoostingRegressor(n_estimators=120, max_depth=3, random_state=42)),
-            ])
-            model.fit(X, y)
-
-            services = sorted(served["service"].unique())
-            grid = []
-            for svc in services:
-                for h in range(24):
-                    grid.append({"service": svc, "hour": h, "weekday": 2, "queue_length": 0})
-            gdf = pd.DataFrame(grid)
-            preds = model.predict(gdf[["service", "hour", "weekday", "queue_length"]])
-            preds = np.clip(preds, 5, None)  # never predict <5s
-            bysh: dict = {}
-            for row, p in zip(grid, preds):
-                bysh.setdefault(str(row["service"]), {})[str(row["hour"])] = round(float(p), 1)
-            out["byServiceHour"] = bysh
+    predict = None
+    if len(visits) >= min_samples:
+        cut = int(len(visits) * 0.8)
+        train, test = visits.iloc[:cut], visits.iloc[cut:]
+        base = train.groupby("service")["seconds"].median()
+        overall = float(train["seconds"].median())
+        base_mae = float((test["seconds"] - test["service"].map(base).fillna(overall)).abs().mean())
+        trial = _boosted().fit(train[["service", "hour"]], train["seconds"])
+        model_mae = float(np.abs(test["seconds"].values - trial.predict(test[["service", "hour"]])).mean())
+        out["validation"] = {
+            "trainedOn": int(len(train)), "testedOn": int(len(test)),
+            "typicalVisitErrorSeconds": round(base_mae, 1),
+            "boostedErrorSeconds": round(model_mae, 1),
+        }
+        # A tie goes to the simpler one.
+        if model_mae < base_mae * 0.99:
+            final = _boosted().fit(visits[["service", "hour"]], visits["seconds"])
             out["model"] = "GradientBoostingRegressor"
-        except Exception as e:  # pragma: no cover - sklearn optional/edge cases
-            out["modelError"] = str(e)
+            predict = lambda svc, h: float(final.predict(pd.DataFrame([{"service": svc, "hour": h}]))[0])
+
+    medians = _hour_medians(visits)
+    counts = visits.groupby(["service", "hour"]).size()
+    for (svc, hour), n in counts.items():
+        if n < MIN_HOUR_VISITS:
+            continue
+        centre = float(typical[svc])
+        raw = predict(svc, hour) if predict else medians[(svc, hour)]
+        weight = n / (n + SHRINK_VISITS)
+        value = weight * raw + (1 - weight) * centre
+        value = float(np.clip(value, centre * HOUR_RANGE[0], centre * HOUR_RANGE[1]))
+        out["byServiceHour"].setdefault(str(svc), {})[str(int(hour))] = round(value, 1)
     return out
 
 
 def train_arrivals(df: pd.DataFrame) -> dict:
-    issued = df[df["event_type"] == "token_issued"].copy()
+    issued = df[df["event_type"] == "token_issued"]
     if issued.empty:
-        return {"byHour": {}, "byWeekdayHour": {}, "avgPerHour": 0.0}
+        return {"byHour": {}, "byWeekdayHour": {}, "avgPerHour": 0.0, "days": 0}
 
-    issued["date"] = pd.to_datetime(issued["timestamp"], unit="ms").dt.date
+    days = issued.groupby("date")["weekday"].first()
+    by_hour = (issued.groupby("hour").size() / len(days)).round(2)
+    # A few tokens a month is not a pattern.
+    by_hour = by_hour[by_hour >= 0.25]
 
-    # Average tokens per hour-of-day across observed days.
-    per_day_hour = issued.groupby(["date", "hour"]).size().reset_index(name="n")
-    by_hour = per_day_hour.groupby("hour")["n"].mean().round(2).to_dict()
-
-    per_day_wh = issued.groupby(["date", "weekday", "hour"]).size().reset_index(name="n")
-    by_wh = per_day_wh.groupby(["weekday", "hour"])["n"].mean().round(2)
-    by_weekday_hour = {f"{int(wd)}-{int(h)}": float(v) for (wd, h), v in by_wh.items()}
-
-    vals = list(by_hour.values())
+    days_per_weekday = days.value_counts()
+    weekday_hour = issued.groupby(["weekday", "hour"]).size()
+    by_weekday_hour = {
+        f"{int(wd)}-{int(h)}": round(float(n / days_per_weekday[wd]), 2)
+        for (wd, h), n in weekday_hour.items() if h in by_hour.index
+    }
     return {
-        "byHour": {str(int(k)): float(v) for k, v in by_hour.items()},
+        "byHour": {str(int(h)): float(v) for h, v in by_hour.items()},
         "byWeekdayHour": by_weekday_hour,
-        "avgPerHour": round(float(np.mean(vals)), 2) if vals else 0.0,
+        "avgPerHour": round(float(by_hour.mean()), 2) if len(by_hour) else 0.0,
+        "days": int(len(days)),
     }
 
 
 def train_anomaly(df: pd.DataFrame) -> dict:
-    """Upper bounds for wait/service durations (IsolationForest, IQR fallback)."""
+    """Upper limits from the quartiles, which one extreme value cannot move."""
     result = {}
-    called = df[df["event_type"] == "token_called"]
-    served = df[df["event_type"] == "token_served"]
-    for label, col, frame in [
-        ("waitSecondsUpper", "wait_duration_seconds", called),
-        ("serviceSecondsUpper", "service_duration_seconds", served),
+    for label, col, event in [
+        ("waitSecondsUpper", "wait_duration_seconds", "token_called"),
+        ("serviceSecondsUpper", "service_duration_seconds", "token_served"),
     ]:
-        vals = pd.to_numeric(frame.get(col), errors="coerce").dropna()
+        vals = pd.to_numeric(df.loc[df["event_type"] == event, col], errors="coerce").dropna()
         vals = vals[vals > 0]
-        if len(vals) < 8:
-            if len(vals) > 0:
-                result[label] = round(float(vals.quantile(0.95)), 1)
-            continue
-        try:
-            from sklearn.ensemble import IsolationForest
-            iso = IsolationForest(contamination=0.05, random_state=42)
-            arr = vals.values.reshape(-1, 1)
-            flags = iso.fit_predict(arr)
-            inliers = vals.values[flags == 1]
-            result[label] = round(float(np.max(inliers)) if len(inliers) else float(vals.quantile(0.95)), 1)
-        except Exception:
+        if len(vals) >= 8:
             q1, q3 = vals.quantile(0.25), vals.quantile(0.75)
-            result[label] = round(float(q3 + 1.5 * (q3 - q1)), 1)
+            result[label] = round(float(q3 + 3 * (q3 - q1)), 1)
     return result
 
 
-def build_artefact(df: pd.DataFrame, min_samples: int) -> dict:
-    n = int(len(df))
-    cold = n < min_samples
-    service_time = train_service_time(df, min_samples)
-    arrivals = train_arrivals(df)
-    anomaly = train_anomaly(df)
+def build_artefact(df: pd.DataFrame, min_samples: int, source: str = "event-log") -> dict:
+    visits = clean_visits(df)
+    service_time = train_service_time(visits, min_samples)
+    n = len(visits)
     return {
-        "trainedAt": datetime.now(timezone.utc).isoformat(),
-        "sampleSize": n,
-        "coldStart": cold,
-        "confidence": _confidence(n),
+        "schemaVersion": SCHEMA_VERSION,
+        "source": source,
+        "trainedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "timeZone": "Asia/Karachi",
+        "sampleSize": int(n),
+        "coldStart": bool(n < min_samples),
+        "confidence": "high" if n >= 500 else "medium" if n >= min_samples else "low",
         "models": {
-            "serviceTime": service_time.get("model", "average"),
-            "anomaly": "IsolationForest",
-            "arrivals": "seasonal-average",
+            "serviceTime": service_time["model"],
+            "anomaly": "interquartile-range",
+            "arrivals": "daily-average",
         },
         "serviceTime": service_time,
-        "arrivals": arrivals,
-        "anomaly": anomaly,
+        "arrivals": train_arrivals(df),
+        "anomaly": train_anomaly(df),
     }
 
 
@@ -225,17 +215,22 @@ def main():
     p.add_argument("--csv", type=Path, default=RAW_CSV)
     p.add_argument("--out", type=Path, default=ARTEFACT)
     p.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
+    p.add_argument("--source", choices=["event-log", "simulated"], default="event-log",
+                   help="Where the events came from. Shown next to the forecast.")
     args = p.parse_args()
 
     df = load_events(args.csv)
-    artefact = build_artefact(df, args.min_samples)
+    if df.empty:
+        print(f"No events in {args.csv}. Nothing was written.")
+        return
+    artefact = build_artefact(df, args.min_samples, args.source)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(artefact, indent=2))
+    args.out.write_text(json.dumps(artefact, indent=2) + "\n", encoding="utf-8")
 
-    print(f"Trained on {artefact['sampleSize']} events "
-          f"(cold_start={artefact['coldStart']}, confidence={artefact['confidence']}).")
-    print(f"Service-time model: {artefact['models']['serviceTime']}")
-    print(f"Wrote artefact -> {args.out}")
+    print(f"Trained on {artefact['sampleSize']} finished visits "
+          f"(source={args.source}, confidence={artefact['confidence']}).")
+    print(f"Service-time model: {artefact['models']['serviceTime']} {artefact['serviceTime']['validation']}")
+    print(f"Wrote {args.out}")
 
 
 if __name__ == "__main__":

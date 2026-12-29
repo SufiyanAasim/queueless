@@ -1,23 +1,15 @@
 import { useEffect } from 'react';
-import { db, ref, onValue, set, onDisconnect } from '../firebase.js';
+import { apiStaffPresence } from '../services/api.js';
 
-export function usePresence(username, service) {
+const REPORT_MS = 45_000;
+
+/** Tells the server this person is at their counter, for as long as the page is open. */
+export function usePresence(username) {
   useEffect(() => {
-    if (!username) return;
-
-    const presenceRef = ref(db, `presence/${username}`);
-    const connectedRef = ref(db, '.info/connected');
-
-    const unsub = onValue(connectedRef, (snap) => {
-      if (!snap.val()) return;
-      // Register offline state on disconnect before going online — avoids a race if tab crashes.
-      onDisconnect(presenceRef).set({ online: false, lastSeen: Date.now(), service, username });
-      set(presenceRef, { online: true, lastSeen: Date.now(), service, username });
-    });
-
-    return () => {
-      unsub();
-      set(presenceRef, { online: false, lastSeen: Date.now(), service, username });
-    };
-  }, [username, service]);
+    if (!username) return undefined;
+    const report = (online) => apiStaffPresence(online).catch(() => { /* the next report tries again */ });
+    report(true);
+    const id = setInterval(() => report(true), REPORT_MS);
+    return () => { clearInterval(id); report(false); };
+  }, [username]);
 }

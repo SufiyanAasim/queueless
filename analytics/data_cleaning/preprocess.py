@@ -1,7 +1,7 @@
 """
 Data cleaning and preprocessing.
 
-Owner: Sufiyan (Data Cleaning & Preprocessing - DM Module 2).
+Owner: Muhammad Sufiyan Aasim (Data Cleaning & Preprocessing - DM Module 2).
 
 The raw events CSV is in *long format* - one row per state transition
 (token_issued, token_called, token_served, etc.). For analysis it's far
@@ -26,13 +26,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from localtime import local_datetimes
+
 # ---------------------------------------------------------------------------
 # Schema
 # ---------------------------------------------------------------------------
 
 EVENT_TYPES = {
     "token_issued", "token_called", "token_served", "token_expired",
-    "queue_paused", "queue_resumed", "queue_reset",
+    "token_skipped", "token_referred", "token_requeued", "token_delayed", "appointment_merged",
+    "queue_paused", "queue_resumed", "queue_reset", "service_paused", "service_resumed",
 }
 LIFECYCLE_EVENTS = {"token_issued", "token_called", "token_served", "token_expired"}
 
@@ -71,7 +74,9 @@ def load_events(csv_path: str | Path) -> pd.DataFrame:
     df["queue_length"] = pd.to_numeric(df["queue_length"], errors="coerce").astype("Int64")
     df["wait_duration_seconds"] = pd.to_numeric(df["wait_duration_seconds"], errors="coerce")
     df["service_duration_seconds"] = pd.to_numeric(df["service_duration_seconds"], errors="coerce")
-    df["datetime"] = pd.to_datetime(df["iso_timestamp"], errors="coerce")
+    # The epoch value is the same everywhere. iso_timestamp is UTC in live logs and
+    # was local in older simulated ones, which shifted every hour by five.
+    df["datetime"] = local_datetimes(df["timestamp"])
 
     return df
 
@@ -97,6 +102,8 @@ def clean_events(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     bad_type_mask = ~df["event_type"].isin(EVENT_TYPES)
     report["bad_event_type"] = int(bad_type_mask.sum())
     df = df[~bad_type_mask].copy()
+    # A no-show marked by staff ends a token the same way running out of time does.
+    df.loc[df["event_type"] == "token_skipped", "event_type"] = "token_expired"
 
     # Lifecycle rows must have identity + time
     is_lifecycle = df["event_type"].isin(LIFECYCLE_EVENTS)

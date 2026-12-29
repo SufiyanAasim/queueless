@@ -5,7 +5,9 @@ const authService = require('./services/auth.service');
 const analyticsService = require('./services/analytics.service');
 const expiryService = require('./services/expiry.service');
 const schedulerService = require('./services/scheduler.service');
+const autoModeService = require('./services/autoMode.service');
 const appointmentMergeService = require('./services/appointmentMerge.service');
+const { rebuildBoard } = require('./services/board.service');
 const { registerSubscribers } = require('./events');
 
 async function main() {
@@ -14,13 +16,21 @@ async function main() {
   registerSubscribers();
   await authService.bootstrapAdmin();
   await queueService.ensureInitialized();
+  await rebuildBoard();
   expiryService.startExpirySweep();
   schedulerService.startScheduler();
   appointmentMergeService.startAppointmentMerge();
+  autoModeService.resumeAutoMode()
+    .catch(err => console.error('[autoMode] Could not resume after restart:', err.message));
   console.log('[boot] Firebase state initialized.');
 
   const app = buildApp();
-  const server = app.listen(config.port, () => {
+  const server = app.listen(config.port, (err) => {
+    // Express also reports a failed start here, such as a port already in use.
+    if (err) {
+      console.error('[boot] Could not listen:', err.message);
+      process.exit(1);
+    }
     console.log(`[boot] API listening on port ${config.port}`);
     console.log(`[boot] CORS origin: ${config.corsOrigin}`);
     console.log(`[boot] Analytics sink: ${config.analytics.sink}`);

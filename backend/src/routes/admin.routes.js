@@ -1,8 +1,10 @@
 const router = require('express').Router();
+const { guardParams } = require('../utils/account');
 const asyncHandler = require('../utils/asyncHandler');
 const { requireAdmin, requireRole } = require('../middleware/auth');
 const controller = require('../controllers/admin.controller');
 
+guardParams(router, 'id', 'tokenId', 'username');
 router.use(requireAdmin);
 
 router.get('/queue',                    asyncHandler(controller.activeQueue));
@@ -26,6 +28,7 @@ router.post('/auto-mode/stop',          asyncHandler(controller.stopAutoMode));
 
 router.get('/config',                   asyncHandler(controller.getAppConfig));
 router.put('/config',                   asyncHandler(controller.updateAppConfig));
+router.post('/summary/send',           asyncHandler(controller.sendSummary));
 
 router.get('/feedback',                 asyncHandler(controller.getFeedback));
 
@@ -35,6 +38,10 @@ router.delete('/staff/:username',       asyncHandler(controller.removeStaff));
 router.put('/staff/:username/service',  asyncHandler(controller.assignStaffQueue));
 
 router.post('/queue/skip/:tokenId',          asyncHandler(controller.skipToken));
+router.post('/queue/finish/:tokenId',        asyncHandler(controller.finishToken));
+router.post('/queue/recall/:tokenId',        asyncHandler(controller.recallToken));
+router.post('/queue/return/:tokenId',        asyncHandler(controller.returnToken));
+router.put('/staff/:username/desk',          asyncHandler(controller.setStaffDesk));
 router.post('/queue/refer/:tokenId',         asyncHandler(controller.referToken));
 router.put('/queue/tokens/:tokenId/note',    asyncHandler(controller.setTokenNote));
 router.post('/change-password',              asyncHandler(controller.changePassword));

@@ -1,5 +1,5 @@
 /**
- * Secure sharing (v1.4.5 Phase 5b).
+ * Secure sharing (v1.3.5 Phase 5b).
  *
  * Creates capability links to read-only snapshots (queue analytics, queue
  * snapshots, token status, reports). The share id is a 128-bit random token that
@@ -46,7 +46,9 @@ async function getShare(id) {
   if (rec.expiresAt && rec.expiresAt < Date.now()) {
     throw Object.assign(new Error('This shared link has expired.'), { statusCode: 410 });
   }
-  return rec;
+  // Who made the link is nobody's business but the team's.
+  const { createdBy, ...shared } = rec;
+  return shared;
 }
 
 async function listSharesFor(username) {

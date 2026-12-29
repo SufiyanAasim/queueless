@@ -1,6 +1,6 @@
 /**
  * Backend smoke tests.
- * Owner: Sufiyan (Deployment, CI/CD & Testing module).
+ * Owner: Muhammad Sufiyan Aasim (Deployment, CI/CD & Testing module).
  *
  * Strategy: mock the Firebase config layer entirely. We are not testing
  * Firebase here - we are testing that our HTTP layer wires up correctly and
@@ -10,110 +10,7 @@
  * (added in v2 once a test project is provisioned).
  */
 
-// Set required env vars BEFORE importing anything that reads them.
-process.env.NODE_ENV = 'test';
-process.env.PORT = '0';
-process.env.CORS_ORIGIN = 'http://localhost:5173';
-process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-test-secret-1234';
-process.env.JWT_EXPIRES_IN = '1h';
-process.env.ADMIN_USERNAME = 'admin';
-process.env.ADMIN_PASSWORD = 'testpassword123';
-process.env.FIREBASE_PROJECT_ID = 'test-project';
-process.env.FIREBASE_CLIENT_EMAIL = 'test@test.iam.gserviceaccount.com';
-process.env.FIREBASE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\\nfake\\n-----END PRIVATE KEY-----\\n';
-process.env.FIREBASE_DATABASE_URL = 'https://test.firebaseio.com';
-process.env.ANALYTICS_SINK = 'csv';
-process.env.ANALYTICS_CSV_PATH = '/tmp/queueless_test_events.csv';
-
-// Mock Firebase Admin entirely. A simple in-memory store mirrors the parts of
-// the API our service uses: ref().once(), .set(), .update(), .remove(),
-// .transaction().
-jest.mock('../src/config/firebase', () => {
-  const store = {};
-  function get(path) {
-    return path.split('/').reduce((acc, key) => (acc ? acc[key] : undefined), store);
-  }
-  function set(path, value) {
-    const keys = path.split('/');
-    let node = store;
-    for (let i = 0; i < keys.length - 1; i++) {
-      node[keys[i]] = node[keys[i]] || {};
-      node = node[keys[i]];
-    }
-    node[keys[keys.length - 1]] = value;
-  }
-  function remove(path) {
-    const keys = path.split('/');
-    let node = store;
-    for (let i = 0; i < keys.length - 1; i++) {
-      if (!node[keys[i]]) return;
-      node = node[keys[i]];
-    }
-    delete node[keys[keys.length - 1]];
-  }
-  function makeRef(path) {
-    return {
-      once: async () => ({
-        exists: () => get(path) !== undefined,
-        val: () => get(path) ?? null,
-      }),
-      set: async (val) => set(path, val),
-      update: async (patch) => set(path, { ...(get(path) || {}), ...patch }),
-      remove: async () => remove(path),
-      transaction: async (fn) => {
-        const next = fn(get(path));
-        if (next === undefined) return { committed: false };
-        set(path, next);
-        return { committed: true, snapshot: { val: () => next } };
-      },
-    };
-  }
-  return {
-    admin: {},
-    db: { ref: makeRef },
-    refs: {
-      queueState: () => makeRef('queue/state'),
-      tokens: () => makeRef('queue/tokens'),
-      token: (id) => makeRef(`queue/tokens/${id}`),
-      counter: () => makeRef('queue/counter'),
-      admins: () => makeRef('admins'),
-      admin: (u) => makeRef(`admins/${u}`),
-      staff: () => makeRef('staff'),
-      staffMember: (u) => makeRef(`staff/${u}`),
-      presence: () => makeRef('presence'),
-      presenceMember: (u) => makeRef(`presence/${u}`),
-      appConfig: () => makeRef('config'),
-      queues: () => makeRef('queues'),
-      queueDef: (id) => makeRef(`queues/${id}`),
-      conversations: () => makeRef('conversations'),
-      conversationMeta: (id) => makeRef(`conversations/${id}/meta`),
-      conversationMessages: (id) => makeRef(`conversations/${id}/messages`),
-      conversationMessage: (id, mid) => makeRef(`conversations/${id}/messages/${mid}`),
-      conversationReads: (id) => makeRef(`conversations/${id}/reads`),
-      conversationRead: (id, u) => makeRef(`conversations/${id}/reads/${u}`),
-      messageSignal: (id) => makeRef(`messageSignals/${id}`),
-      notifications: (u) => makeRef(`notifications/${u}`),
-      notification: (u, id) => makeRef(`notifications/${u}/${id}`),
-      notificationSignal: (u) => makeRef(`notificationSignals/${u}`),
-      aiConversations: (u) => makeRef(`aiConversations/${u}`),
-      aiConversation: (u, cid) => makeRef(`aiConversations/${u}/${cid}`),
-      aiConversationMeta: (u, cid) => makeRef(`aiConversations/${u}/${cid}/meta`),
-      aiConversationMessages: (u, cid) => makeRef(`aiConversations/${u}/${cid}/messages`),
-      aiConversationMessage: (u, cid, mid) => makeRef(`aiConversations/${u}/${cid}/messages/${mid}`),
-      shares: () => makeRef('shares'),
-      share: (id) => makeRef(`shares/${id}`),
-      auditLogs: () => makeRef('auditLogs'),
-      auditLog: (id) => makeRef(`auditLogs/${id}`),
-      uploads: () => makeRef('uploads'),
-      upload: (id) => makeRef(`uploads/${id}`),
-      uploadIndex: (o) => makeRef(`uploadIndex/${o}`),
-      uploadIndexEntry: (o, id) => makeRef(`uploadIndex/${o}/${id}`),
-      feedback: () => makeRef('feedback'),
-      feedbackEntry: (t) => makeRef(`feedback/${t}`),
-    },
-    __resetStore: () => Object.keys(store).forEach(k => delete store[k]),
-  };
-});
+jest.mock('../src/config/firebase', () => require('./helpers/memoryFirebase').createMemoryFirebase());
 
 const request = require('supertest');
 const buildApp = require('../src/app');
@@ -132,7 +29,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   // Clean up test CSV.
-  try { fs.unlinkSync('/tmp/queueless_test_events.csv'); } catch {}
+  try { fs.unlinkSync(process.env.ANALYTICS_CSV_PATH); } catch {}
 });
 
 describe('Health check', () => {
@@ -248,20 +145,23 @@ describe('Token referral', () => {
     const res = await request(app)
       .post(`/api/v1/admin/queue/refer/${t.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ toService: 'eye', reason: 'prescribed eye exam' });
+      .send({ toService: 'eye_specialist', reason: 'prescribed eye exam' });
 
     expect(res.status).toBe(200);
-    expect(res.body.referred.service).toBe('eye');
+    expect(res.body.referred.service).toBe('eye_specialist');
     expect(res.body.referred.number).toBe(t.number);  // same number follows the patient
     expect(res.body.referred.referred).toBe(true);
     expect(res.body.from).toBe('general');
-    expect(res.body.to).toBe('eye');
+    expect(res.body.to).toBe('eye_specialist');
 
     // The token is now merged into the eye counter's queue as waiting.
     const status = await request(app).get(`/api/v1/tokens/${t.id}`);
-    expect(status.body.service).toBe('eye');
+    expect(status.body.service).toBe('eye_specialist');
     expect(status.body.status).toBe('waiting');
-    expect(status.body.patientName).toBe('John Roe');
+    // The name stays with the staff; a ticket link never shows it.
+    expect(status.body.patientName).toBeUndefined();
+    const active = await request(app).get('/api/v1/admin/queue').set('Authorization', `Bearer ${adminToken}`);
+    expect(active.body.waiting.find(x => x.id === t.id).patientName).toBe('John Roe');
   });
 
   test('rejects referral to the same counter', async () => {
@@ -277,7 +177,7 @@ describe('Token referral', () => {
     const res = await request(app)
       .post('/api/v1/admin/queue/refer/00000000-0000-0000-0000-000000000000')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ toService: 'eye' });
+      .send({ toService: 'eye_specialist' });
     expect(res.status).toBe(404);
   });
 });

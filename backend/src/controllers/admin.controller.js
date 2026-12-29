@@ -7,20 +7,41 @@ const analyticsService = require('../services/analytics.service');
 const predictionService = require('../services/prediction.service');
 const auditService = require('../services/audit.service');
 const authService = require('../services/auth.service');
+const { forgetSession } = require('../services/session.service');
+const { parseUsername, parsePassword } = require('../utils/account');
 const { refs } = require('../config/firebase');
+const { localDate, localTime } = require('../utils/localTime');
 const path = require('path');
 const config = require('../config/env');
 
 const BCRYPT_ROUNDS = 10;
 
 async function callNext(req, res) {
-  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || null);
+  const result = await queueService.callNextToken(req.body.service, req.body.staffUsername || req.user.sub, {
+    desk: req.body.desk === undefined ? undefined : queueService.parseDesk(req.body.desk),
+  });
   res.json(result);
 }
 
 async function callNextPriority(req, res) {
-  const result = await queueService.callNextPriorityToken(req.body.staffUsername || null);
+  const result = await queueService.callNextPriorityToken(req.body.staffUsername || req.user.sub);
   res.json(result);
+}
+
+async function finishToken(req, res) {
+  res.json(await queueService.finishToken(req.params.tokenId, req.user.sub));
+}
+
+async function recallToken(req, res) {
+  res.json(await queueService.recallToken(req.params.tokenId));
+}
+
+async function returnToken(req, res) {
+  res.json(await queueService.returnToken(req.params.tokenId, { byStaff: true }));
+}
+
+async function setStaffDesk(req, res) {
+  res.json(await staffService.setStaffDesk(req.params.username, req.body?.desk));
 }
 
 async function pause(req, res) {
@@ -68,6 +89,14 @@ async function getAnalytics(req, res) {
 }
 
 async function exportAnalyticsCsv(req, res) {
+  // With the Mongo sink the full history lives there; the local file on a
+  // hosted server is wiped on every deploy.
+  if (config.analytics.sink === 'mongo') {
+    const csv = await analyticsService.exportEventsCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="queue_events.csv"');
+    return res.send(csv);
+  }
   const filepath = path.resolve(__dirname, '..', '..', config.analytics.csvPath);
   res.download(filepath, 'queue_events.csv', err => {
     if (err && !res.headersSent) res.status(404).json({ error: 'CSV file not found yet.' });
@@ -105,14 +134,32 @@ async function getAutoModeStatus(req, res) {
 
 async function getAppConfig(req, res) {
   const snap = await refs.appConfig().once('value');
-  res.json(snap.val() || { industry: 'general', orgName: 'QueueLess' });
+  const { summarySentOn, ...cfg } = snap.val() || { industry: 'general', orgName: 'QueueLess' };
+  res.json({ ...cfg, emailReady: Boolean(config.email.host) });
+}
+
+async function sendSummary(req, res) {
+  const { sentTo } = await require('../services/summary.service').sendSummary();
+  res.json({ message: `Summary sent to ${sentTo} ${sentTo === 1 ? 'address' : 'addresses'}.` });
+}
+
+const EMAIL_REGEX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+const MAX_SUMMARY_EMAILS = 5;
+
+/** Checked addresses without repeats, or null when there are none. */
+function readEmails(value) {
+  const list = [...new Set((Array.isArray(value) ? value : []).map(e => String(e).trim().toLowerCase()).filter(Boolean))];
+  const wrong = list.find(e => e.length > 200 || !EMAIL_REGEX.test(e));
+  if (wrong) throw Object.assign(new Error(`"${wrong.slice(0, 60)}" is not an email address.`), { statusCode: 400 });
+  if (list.length > MAX_SUMMARY_EMAILS) throw Object.assign(new Error(`The summary can go to ${MAX_SUMMARY_EMAILS} addresses at most.`), { statusCode: 400 });
+  return list.length ? list : null;
 }
 
 const VALID_INDUSTRIES = ['general', 'bank', 'medical', 'restaurant'];
-const HH_MM_REGEX = /^\d{2}:\d{2}$/;
+const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function updateAppConfig(req, res) {
-  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime } = req.body;
+  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens } = req.body;
   if (industry && !VALID_INDUSTRIES.includes(industry)) {
     throw Object.assign(new Error(`Invalid industry. Must be one of: ${VALID_INDUSTRIES.join(', ')}.`), { statusCode: 400 });
   }
@@ -128,10 +175,25 @@ async function updateAppConfig(req, res) {
     }
   }
 
+  if (summaryTime !== undefined && summaryTime !== null && !HH_MM_REGEX.test(summaryTime)) {
+    throw Object.assign(new Error('The summary time must be in HH:MM format.'), { statusCode: 400 });
+  }
+
+  if (priorityRatio !== undefined && priorityRatio !== null && !(Number.isInteger(priorityRatio) && priorityRatio >= 1 && priorityRatio <= 10)) {
+    throw Object.assign(new Error('Priority turns must be a whole number from 1 to 10.'), { statusCode: 400 });
+  }
+
+  const before = summaryTime ? (await refs.appConfig().once('value')).val()?.summaryTime : null;
   const updates = {
+    summaryEmails: summaryEmails !== undefined ? readEmails(summaryEmails) : undefined,
+    summaryTime: summaryTime !== undefined ? (summaryTime ?? null) : undefined,
+    // A time already past today starts tomorrow, not the minute it is saved.
+    summarySentOn: summaryTime && summaryTime !== before && summaryTime <= localTime() ? localDate() : undefined,
+    priorityRatio,
+    lastTokens: lastTokens !== undefined ? Boolean(lastTokens) : undefined,
     industry: industry ?? undefined,
     orgName: orgName ?? undefined,
-    location: location ?? null,
+    location: location !== undefined ? (location ?? null) : undefined,
     slaMinutes: slaMinutes !== undefined ? (slaMinutes === null ? null : parseInt(slaMinutes, 10)) : undefined,
     displayMessage: displayMessage !== undefined ? (displayMessage?.trim() || null) : undefined,
     autoResetTime: autoResetTime !== undefined ? (autoResetTime ?? null) : undefined,
@@ -140,7 +202,8 @@ async function updateAppConfig(req, res) {
   Object.keys(updates).forEach(k => updates[k] === undefined && delete updates[k]);
 
   await refs.appConfig().update(updates);
-  res.json({ message: 'Config updated.', ...updates });
+  const { summarySentOn, ...saved } = updates;
+  res.json({ message: 'Config updated.', ...saved });
 }
 
 async function getFeedback(req, res) {
@@ -192,7 +255,7 @@ async function queueAnalytics(req, res) {
     estimatedWaitSeconds: queue.estimatedWaitSeconds,
     totalIssued: stats.serviceDistribution?.[queue.key] || 0,
     peakHours: stats.peakHoursByService?.[queue.key] || {},
-    avgWaitSeconds: Math.round(stats.avgWaitSeconds || 0),
+    avgWaitSeconds: stats.avgWaitByService?.[queue.key] ?? null,
   });
 }
 
@@ -215,8 +278,8 @@ async function referToken(req, res) {
 
 async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
-  await authService.changePassword(req.user.sub, currentPassword, newPassword);
-  res.json({ message: 'Password updated successfully.' });
+  const token = await authService.changePassword(req.user.sub, currentPassword, newPassword);
+  res.json({ message: 'Password updated successfully.', token });
 }
 
 async function getProfile(req, res) {
@@ -337,12 +400,8 @@ async function listAdmins(req, res) {
 
 async function createAdmin(req, res) {
   const { username, password, displayName, role } = req.body;
-  if (!username?.trim() || !password) {
-    throw Object.assign(new Error('username and password are required.'), { statusCode: 400 });
-  }
-  if (password.length < 8) {
-    throw Object.assign(new Error('Password must be at least 8 characters.'), { statusCode: 400 });
-  }
+  const uname = parseUsername(username);
+  parsePassword(password);
   const desiredRole = role || 'admin';
   if (!['admin', 'manager'].includes(desiredRole)) {
     throw Object.assign(new Error('Role must be "admin" or "manager".'), { statusCode: 400 });
@@ -354,7 +413,6 @@ async function createAdmin(req, res) {
     throw Object.assign(new Error('Maximum of 10 admin accounts allowed.'), { statusCode: 400 });
   }
 
-  const uname = username.trim();
   if (existing[uname]) {
     throw Object.assign(new Error(`Admin "${uname}" already exists.`), { statusCode: 409 });
   }
@@ -392,6 +450,7 @@ async function deleteAdmin(req, res) {
     throw Object.assign(new Error('Only a superadmin can remove a superadmin account.'), { statusCode: 403 });
   }
   await refs.admin(username).remove();
+  forgetSession('admin', username);
   auditService.record({ actor: req.user.sub, action: 'admin.deleted', target: username });
   res.json({ message: `Admin "${username}" deleted.` });
 }
@@ -410,15 +469,17 @@ async function setAdminRole(req, res) {
     throw Object.assign(new Error(`Admin "${username}" not found.`), { statusCode: 404 });
   }
   await refs.admin(username).update({ role });
+  forgetSession('admin', username);
   auditService.record({ actor: req.user.sub, action: 'admin.role_changed', target: username, meta: { role } });
   res.json({ username, role });
 }
 
 module.exports = {
+  finishToken, recallToken, returnToken, setStaffDesk,
   callNext, callNextPriority, pause, resume, activeQueue, reset,
   getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getAuditLog,
   startAutoMode, stopAutoMode, getAutoModeStatus,
-  getAppConfig, updateAppConfig,
+  getAppConfig, updateAppConfig, sendSummary,
   getFeedback,
   listStaff, createStaff, removeStaff, assignStaffQueue,
   skipToken, referToken,

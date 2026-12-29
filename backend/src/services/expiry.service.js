@@ -1,5 +1,6 @@
 const { refs, db } = require('../config/firebase');
 const analytics = require('./analytics.service');
+const { boardUpdate, rebuildBoard } = require('./board.service');
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000; // every 5 minutes
 let sweepTimer = null;
@@ -19,6 +20,7 @@ async function sweepExpiredTokens() {
       if (token.status === 'waiting' && token.expiresAt && token.expiresAt < now) {
         updates[`tokens/${token.id}/status`] = 'expired';
         updates[`tokens/${token.id}/expiredAt`] = now;
+        Object.assign(updates, boardUpdate({ ...token, status: 'expired' }));
         count++;
       }
     }
@@ -41,6 +43,8 @@ async function sweepExpiredTokens() {
         }
       }
     }
+    // Repairs the public copy if anything else changed a token meanwhile.
+    await rebuildBoard();
   } catch (err) {
     console.error('[expiry] Sweep failed (non-fatal):', err.message);
   }
@@ -61,4 +65,4 @@ function stopExpirySweep() {
   }
 }
 
-module.exports = { startExpirySweep, stopExpirySweep };
+module.exports = { startExpirySweep, stopExpirySweep, sweepExpiredTokens };
