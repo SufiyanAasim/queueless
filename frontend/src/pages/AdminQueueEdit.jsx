@@ -9,7 +9,7 @@ import {
 } from '../services/api.js';
 import { apiError, formatMinutes, hourName } from '../utils/tokens.js';
 import BarChart from '../components/BarChart.jsx';
-import QueueForm, { formToPayload } from '../components/QueueForm.jsx';
+import QueueForm, { formToPayload, queueToForm } from '../components/QueueForm.jsx';
 import QueueStatusChips, { queueCode } from '../components/QueueStatusChips.jsx';
 import ShareDialog from '../components/ShareDialog.jsx';
 import { Chip, Field, Loading, Notice, Page, PageHeader, Stat } from '../components/ui.jsx';
@@ -166,10 +166,7 @@ export default function AdminQueueEdit() {
               <h2 className="section-title mb-4">Settings</h2>
               <QueueForm
                 key={id}
-                initial={{
-                  label: queue.label, prefix: queue.prefix || '', capacity: queue.capacity ?? '', avgServiceSeconds: queue.avgServiceSeconds ?? '',
-                  open: queue.workingHours?.open || '', close: queue.workingHours?.close || '',
-                }}
+                initial={queueToForm(queue)}
                 onSubmit={form => act(() => apiUpdateQueue(id, formToPayload(form)), async () => { setSaved(true); await load(); })}
                 onCancel={() => navigate('/admin/queues')} busy={busy} submitLabel="Save changes"
               />

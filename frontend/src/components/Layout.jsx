@@ -61,7 +61,7 @@ const ENGLISH_ONLY = /^\/(credits|share|admin|staff)/;
 
 /** Which frame a page gets: 'bare', 'admin', 'staff' or 'public'. */
 function shellFor(pathname, user, staff) {
-  if (pathname === '/display' || pathname === '/kiosk') return 'bare';
+  if (['/display', '/kiosk', '/self-service'].includes(pathname)) return 'bare';
   if (SIGN_IN.includes(pathname)) return 'public';
   if (pathname.startsWith('/admin')) return user ? 'admin' : 'public';
   if (pathname.startsWith('/staff')) return staff ? 'staff' : 'public';

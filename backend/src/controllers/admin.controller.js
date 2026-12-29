@@ -160,11 +160,29 @@ function readEmails(value) {
   return list.length ? list : null;
 }
 
+const MAX_HOLIDAYS = 60;
+
+/** Days the whole place is closed, in order and once each, or null. Past ones are dropped. */
+function readHolidays(value) {
+  const bad = (message) => Object.assign(new Error(message), { statusCode: 400 });
+  if (value !== null && !Array.isArray(value)) throw bad('holidays must be a list.');
+  const today = localDate();
+  const days = new Map();
+  for (const h of value || []) {
+    const date = String(h?.date || '');
+    const real = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+    if (!real) throw bad('Every holiday needs a real date, as YYYY-MM-DD.');
+    if (date >= today) days.set(date, { date, name: String(h.name || '').trim().slice(0, 60) || null });
+  }
+  if (days.size > MAX_HOLIDAYS) throw bad(`You can keep ${MAX_HOLIDAYS} holidays at most.`);
+  return days.size ? [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) : null;
+}
+
 const VALID_INDUSTRIES = ['general', 'bank', 'medical', 'restaurant'];
 const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function updateAppConfig(req, res) {
-  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens } = req.body;
+  const { industry, orgName, location, slaMinutes, displayMessage, autoResetTime, summaryEmails, summaryTime, priorityRatio, lastTokens, holidays } = req.body;
   if (industry && !VALID_INDUSTRIES.includes(industry)) {
     throw Object.assign(new Error(`Invalid industry. Must be one of: ${VALID_INDUSTRIES.join(', ')}.`), { statusCode: 400 });
   }
@@ -195,6 +213,7 @@ async function updateAppConfig(req, res) {
     // A time already past today starts tomorrow, not the minute it is saved.
     summarySentOn: summaryTime && summaryTime !== before && summaryTime <= localTime() ? localDate() : undefined,
     priorityRatio,
+    holidays: holidays !== undefined ? readHolidays(holidays) : undefined,
     lastTokens: lastTokens !== undefined ? Boolean(lastTokens) : undefined,
     industry: industry ?? undefined,
     orgName: orgName ?? undefined,

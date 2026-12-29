@@ -4,7 +4,7 @@ import { useQueueState } from '../hooks/useQueueState.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { useQueues } from '../hooks/useQueues.js';
 import { announcedAt, calledFor, deskName, isPriorityTier, latestCalled, tokenCode, withStranded } from '../utils/tokens.js';
-import { minutesToClose } from '../utils/availability.js';
+import { isClosed } from '../utils/availability.js';
 import { useVoiceCalls, VOICE_CHOICES } from '../hooks/useVoiceCalls.js';
 import LanguageButton from '../components/LanguageButton.jsx';
 import { useNow } from '../components/LiveTimer.jsx';
@@ -120,7 +120,7 @@ export default function Display() {
               const here = calledFor(list, s.id);
               const called = here[here.length - 1];
               const count = waiting.filter(t => t.service === s.id).length;
-              const closed = state?.pausedServices?.includes(s.id) ? 'Paused' : minutesToClose(s.workingHours) === 0 ? 'Closed' : null;
+              const closed = state?.pausedServices?.includes(s.id) ? 'Paused' : isClosed(s, cfg) ? 'Closed' : null;
               return (
                 <li key={s.id} className={`px-5 py-3 border-b border-rule ${dense ? '' : 'flex items-center justify-between gap-4'}`}>
                   <div className="min-w-0">

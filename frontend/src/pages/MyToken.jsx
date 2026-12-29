@@ -11,6 +11,7 @@ import { apiDelayToken, apiRequeueToken, apiReturnToken } from '../services/api.
 import { playChime } from '../utils/sound.js';
 import { getServiceLabel } from '../utils/industry.js';
 import { apiError, calledFor, deskName, desksFor, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitingFor } from '../utils/tokens.js';
+import PrintedToken from '../components/PrintedToken.jsx';
 import { Icon, Loading, Notice, TierChip, TokenStatus } from '../components/ui.jsx';
 
 function saveToHistory(token, serviceLabel, code) {
@@ -29,23 +30,6 @@ const ordinal = (n, lang) => {
   if (tail >= 11 && tail <= 13) return `${n}th`;
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
 };
-
-/** Paper copy: black on white, with the full link so it can be typed or scanned. */
-function PrintableToken({ token, code, serviceLabel, cfg, qr }) {
-  const { t, locale } = useLanguage();
-  return (
-    <div className="hidden print:block text-black text-center w-[300px] mx-auto border border-black p-6">
-      <div className="text-lg font-bold">{cfg.orgName}</div>
-      {cfg.location && <div className="text-sm">{cfg.location}</div>}
-      <div className="mt-5 text-sm">{serviceLabel}{token.priority === 'priority' && `${t(', ')}${t('Priority')}`}</div>
-      <div className="text-7xl font-bold leading-tight">{code}</div>
-      <div className="text-xs">{t('Issued {time}', { time: new Date(token.issuedAt).toLocaleString(locale) })}</div>
-      {qr && <img src={qr} alt="" className="mx-auto mt-5 w-36 h-36" />}
-      <div className="mt-2 text-xs">{t('Scan to follow your place, or open')}</div>
-      <div className="text-[10px] break-all" dir="ltr">{window.location.href}</div>
-    </div>
-  );
-}
 
 function LineStrip({ ahead, serving, code, cfg }) {
   const { t: tr } = useLanguage();
@@ -211,7 +195,7 @@ function TokenView({ id }) {
 
   return (
     <>
-      <PrintableToken token={token} code={code} serviceLabel={serviceLabel} cfg={cfg} qr={qr} />
+      <PrintedToken token={token} code={code} serviceLabel={serviceLabel} cfg={cfg} qr={qr} url={window.location.href} />
       <div className="max-w-[440px] lg:max-w-none mx-auto grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3 lg:gap-5 items-start print:hidden">
         <section className="panel p-5 lg:p-10 text-center">
           <div className="flex justify-between items-center gap-2">

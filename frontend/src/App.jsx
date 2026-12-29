@@ -30,6 +30,7 @@ import StaffKiosk from './pages/StaffKiosk.jsx';
 import StaffDashboard from './pages/StaffDashboard.jsx';
 import StaffProfile from './pages/StaffProfile.jsx';
 import StaffChangePassword from './pages/StaffChangePassword.jsx';
+import SelfService from './pages/SelfService.jsx';
 import Display from './pages/Display.jsx';
 import TokenHistory from './pages/TokenHistory.jsx';
 import BookAppointment from './pages/BookAppointment.jsx';
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/book"               element={<BookAppointment />} />
           <Route path="/history"            element={<TokenHistory />} />
           <Route path="/staff/login"        element={<StaffLogin />} />
+          <Route path="/self-service"       element={<SelfService />} />
           <Route path="/kiosk"              element={<StaffKiosk />} />
           <Route path="/staff"              element={<StaffDashboard />} />
           <Route path="/admin">

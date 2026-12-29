@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useQueues } from '../hooks/useQueues.js';
 import { apiListAppointments, apiConfirmAppointment, apiCancelAppointment } from '../services/api.js';
 import { apiError, localDate, parseLocalDate } from '../utils/tokens.js';
+import Answers from '../components/Answers.jsx';
 import FilterTabs from '../components/FilterTabs.jsx';
 import { Chip, Empty, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
@@ -75,6 +76,7 @@ export default function AdminAppointments() {
                       <span className="flex-1 min-w-[200px]">
                         <span className="block font-semibold break-words">{a.name}</span>
                         <span className="block text-sm text-graphite break-words">{[labelOf(a.service), a.phone, a.email].filter(Boolean).join(', ')}</span>
+                        <Answers answers={a.answers} className="mt-1" />
                       </span>
                       <Chip tone={tone}>{text}</Chip>
                       <span className="flex gap-2">

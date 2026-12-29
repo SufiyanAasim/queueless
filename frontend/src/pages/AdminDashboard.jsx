@@ -11,8 +11,9 @@ import {
 import {
   apiError, calledFor, clockTime, compareTokens, deskName, formatMinutes, isPriorityTier, latestCalled, tokenCode, waitedFor, waitingFor, withStranded,
 } from '../utils/tokens.js';
-import { minutesToClose } from '../utils/availability.js';
+import { hoursNow, hoursToday, isClosed } from '../utils/availability.js';
 import AnnouncementPanel from '../components/AnnouncementPanel.jsx';
+import Answers from '../components/Answers.jsx';
 import AutoModePanel from '../components/AutoModePanel.jsx';
 import LiveTimer, { useNow } from '../components/LiveTimer.jsx';
 import ReferForm from '../components/ReferForm.jsx';
@@ -89,7 +90,7 @@ export default function AdminDashboard() {
 
   return (
     <Page>
-      <PageHeader title="Queue control" sub={loading ? 'Connecting' : `${paused ? 'Paused' : 'Running'}, ${active.filter(s => !pausedServices.includes(s.id) && minutesToClose(s.workingHours) !== 0).length} of ${active.length} counters open`}>
+      <PageHeader title="Queue control" sub={loading ? 'Connecting' : `${paused ? 'Paused' : 'Running'}, ${active.filter(s => !pausedServices.includes(s.id) && !isClosed(s, cfg)).length} of ${active.length} counters open`}>
         <div className="relative">
           <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-graphite" />
           <input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Find a token" placeholder="Find a token or name" className="field !pl-9 w-56" />
@@ -161,11 +162,11 @@ export default function AdminDashboard() {
                       <span className="block font-semibold leading-tight">{s.title}</span>
                       <span className="block text-[13px] text-graphite truncate">
                         <span className="md:hidden">{called ? `Serving ${code(called)}, ` : ''}{own.length} waiting</span>
-                        <span className="hidden md:inline">{closed ? 'Paused' : minutesToClose(s.workingHours) === 0 ? `Closed, opens at ${s.workingHours.open}` : s.desc}</span>
+                        <span className="hidden md:inline">{closed ? 'Paused' : isClosed(s, cfg) ? closedText(s, cfg) : s.desc}</span>
                       </span>
                     </button>
                     <span className="hidden md:block">
-                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span>{several ? <span className="text-[13px] text-graphite">{here.length} desks</span> : <LiveTimer since={called.calledAt} className="text-[13px] text-graphite" />}</> : <span className="text-graphite text-sm">{closed || minutesToClose(s.workingHours) === 0 ? 'None' : 'Free'}</span>}
+                      {called ? <><span className="block font-semibold text-accent text-lg leading-tight">{code(called)}</span>{several ? <span className="text-[13px] text-graphite">{here.length} desks</span> : <LiveTimer since={called.calledAt} className="text-[13px] text-graphite" />}</> : <span className="text-graphite text-sm">{closed || isClosed(s, cfg) ? 'None' : 'Free'}</span>}
                     </span>
                     <span className="hidden md:block font-medium">{own[0] ? code(own[0]) : <span className="text-graphite text-sm">None</span>}</span>
                     <span className="hidden md:block text-right font-semibold">{own.length}</span>
@@ -249,6 +250,12 @@ export default function AdminDashboard() {
   );
 }
 
+/** Why a counter is closed, and when it opens if that is still today. */
+function closedText(service, cfg) {
+  const today = hoursToday(service, cfg);
+  return today?.open > hoursNow() ? `Closed, opens at ${today.open}` : today?.closed ? 'Closed today' : 'Closed for today';
+}
+
 /** One customer at a desk, with everything an admin can do about them. */
 function DeskCard({ token, code, busy, next, blocked, paused, options, onCall, onAct, onNoShow, onRefer }) {
   const [referring, setReferring] = useState(false);
@@ -263,6 +270,7 @@ function DeskCard({ token, code, busy, next, blocked, paused, options, onCall, o
             {token.desk && `${deskName(token.desk)}, `}{token.desk ? 'called' : 'Called'} {clockTime(token.calledAt)}, waited {formatMinutes((token.calledAt - token.issuedAt) / 1000)}{token.groupSize > 1 && `, group of ${token.groupSize}`}
           </span>
           {token.referralReason && <span className="block text-sm text-graphite">Referred: {token.referralReason}</span>}
+          <Answers answers={token.answers} className="mt-1" />
         </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -287,6 +295,7 @@ function FoundToken({ token, code, service, now, onSaved, onReturn }) {
           <span className="block text-sm font-medium">{token.patientName || 'No name given'}</span>
           <span className="block text-[13px] text-graphite">{service}, issued {clockTime(token.issuedAt)}{token.status === 'waiting' && `, waiting ${waitedFor(token, now)}`}</span>
           {token.note && <span className="block text-[13px] text-graphite">Note: {token.note}</span>}
+          <Answers answers={token.answers} className="mt-1" />
         </span>
         <TierChip token={token} />
         <TokenStatus status={token.status} />

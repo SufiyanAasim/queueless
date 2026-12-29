@@ -8,6 +8,7 @@ import { useAppConfig } from '../hooks/useAppConfig.js';
 import { formatMinutes, latestCalled, serviceWaits, tokenCode } from '../utils/tokens.js';
 import { REASON_LABEL } from '../utils/availability.js';
 import BusyHours from '../components/BusyHours.jsx';
+import HolidayNotice from '../components/HolidayNotice.jsx';
 import { useNow } from '../components/LiveTimer.jsx';
 
 const SHOWN = 5;
@@ -54,6 +55,7 @@ export default function Home() {
 
       <section aria-label={t('The queue right now')} className="panel p-5 sm:p-6 xl:p-8">
         <h2 className="section-title">{t('Right now')}</h2>
+        <HolidayNotice className="mt-4" />
         {(loading || known) && <div className="mt-4 flex items-end justify-between gap-4">
           <div>
             <div className="label">{t('Now serving')}</div>

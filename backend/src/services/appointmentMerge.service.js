@@ -35,6 +35,7 @@ async function mergeTick() {
           priority: 'priority',
           patientName: appt.name || null,
           booked: true,
+          answered: appt.answers || null,
         });
         await refs.appointment(appt.id).update({ tokenId: token.id, mergedAt: Date.now() });
         analytics.logEvent({

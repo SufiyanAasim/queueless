@@ -12,6 +12,8 @@
 const crypto = require('crypto');
 const { refs } = require('../config/firebase');
 const queueService = require('./queue.service');
+const { DAYS } = require('./availability.service');
+const { parseQuestions } = require('./questions.service');
 const { emit, EVENTS } = require('../events/bus');
 
 const KEY_RE = /^[a-z0-9_]{1,40}$/;
@@ -33,13 +35,25 @@ function slugify(s) {
 
 function parseWorkingHours(wh) {
   if (wh === null || wh === undefined) return null;
-  if (typeof wh !== 'object' || !wh.open || !wh.close) {
-    throw badRequest('workingHours must be { open: "HH:MM", close: "HH:MM" } or null.');
+  if (typeof wh !== 'object' || (!(wh.open && wh.close) && !wh.days)) {
+    throw badRequest('workingHours must be { open: "HH:MM", close: "HH:MM", days? } or null.');
   }
-  if (!HHMM_RE.test(wh.open) || !HHMM_RE.test(wh.close)) {
+  const out = wh.open || wh.close ? parseOpening(wh) : {};
+  // Days that differ from the usual hours, such as { fri: { open, close }, sun: { closed: true } }.
+  const days = {};
+  for (const [day, value] of Object.entries(wh.days || {})) {
+    if (!DAYS.includes(day)) throw badRequest(`workingHours days must be named ${DAYS.join(', ')}.`);
+    if (value) days[day] = value.closed ? { closed: true } : parseOpening(value);
+  }
+  if (Object.keys(days).length) out.days = days;
+  return Object.keys(out).length ? out : null;
+}
+
+function parseOpening({ open, close }) {
+  if (!HHMM_RE.test(open) || !HHMM_RE.test(close)) {
     throw badRequest('workingHours open/close must be in HH:MM (24h) format.');
   }
-  return { open: wh.open, close: wh.close };
+  return { open, close };
 }
 
 function parseCapacity(v) {
@@ -101,6 +115,8 @@ async function createQueue(input = {}) {
     capacity: parseCapacity(input.capacity),
     avgServiceSeconds: parseAvgService(input.avgServiceSeconds),
     workingHours: parseWorkingHours(input.workingHours),
+    openOnHolidays: input.openOnHolidays === true,
+    questions: parseQuestions(input.questions),
     order: existing.length,
     createdAt: now,
     updatedAt: now,
@@ -126,6 +142,8 @@ async function updateQueue(id, patch = {}) {
   if (patch.capacity !== undefined) updates.capacity = parseCapacity(patch.capacity);
   if (patch.avgServiceSeconds !== undefined) updates.avgServiceSeconds = parseAvgService(patch.avgServiceSeconds);
   if (patch.workingHours !== undefined) updates.workingHours = parseWorkingHours(patch.workingHours);
+  if (patch.openOnHolidays !== undefined) updates.openOnHolidays = patch.openOnHolidays === true;
+  if (patch.questions !== undefined) updates.questions = parseQuestions(patch.questions);
 
   // `key` is intentionally immutable after creation: tokens reference it.
   await refs.queueDef(id).update(updates);

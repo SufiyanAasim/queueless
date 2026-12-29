@@ -7,6 +7,7 @@ const emailService = require('./email.service');
 const { boardUpdate, updateToken } = require('./board.service');
 const { compareTokens, isPriorityTier, orderLine, placeBehind } = require('./line.service');
 const { unavailable, REASONS } = require('./availability.service');
+const { readAnswers } = require('./questions.service');
 const { emit, EVENTS } = require('../events/bus');
 
 const { localDate } = require('../utils/localTime');
@@ -110,8 +111,8 @@ async function readLine() {
   const [tokens, state, cfg] = await Promise.all([
     refs.tokens().once('value'), refs.queueState().once('value'), refs.appConfig().once('value'),
   ]);
-  const { priorityRatio = null, lastTokens = false } = cfg.val() || {};
-  return { tokens: Object.values(tokens.val() || {}), state: state.val() || {}, priorityRatio, lastTokens };
+  const { priorityRatio = null, lastTokens = false, holidays = null } = cfg.val() || {};
+  return { tokens: Object.values(tokens.val() || {}), state: state.val() || {}, priorityRatio, lastTokens, holidays };
 }
 
 const waitingAt = (tokens, service) => tokens.filter(t => t.status === TOKEN_STATUS.WAITING && t.service === service);
@@ -119,8 +120,8 @@ const calledAt = (tokens, service) => tokens.filter(t => t.status === TOKEN_STAT
 /** Desks sharing one line: everyone who is serving someone, and at least one. */
 const desksAt = (tokens, service) => Math.max(1, calledAt(tokens, service).length);
 
-async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false } = {}) {
-  const { tokens, state, lastTokens } = await readLine();
+async function issueToken({ service = 'general', email = null, priority = 'normal', groupSize = 1, patientName = null, note = null, booked = false, answers = null, answered = null } = {}) {
+  const { tokens, state, lastTokens, holidays } = await readLine();
   const isPriorityToken = priority === 'priority';
 
   if (state.status === QUEUE_STATUS.PAUSED && !isPriorityToken) {
@@ -142,13 +143,18 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
   const { queue, closed } = await findQueue(service);
   if (closed) throw fail(423, 'This counter is closed right now. Please choose another one.');
   // A confirmed booking was already accepted for this time.
-  const reason = !booked && queue && unavailable({
-    queue, lastTokens, priority: isPriorityToken,
+  const reason = !booked && unavailable({
+    // A built-in counter has no settings of its own, and emergencies never wait for a holiday to end.
+    queue: queue || (service === 'emergency' ? { openOnHolidays: true } : null),
+    lastTokens, holidays, priority: isPriorityToken,
     waiting: waitingAt(tokens, service).length,
     desks: desksAt(tokens, service),
     perPerson: await analytics.serviceSecondsFor(service),
   });
   if (reason) throw fail(423, REASONS[reason], reason.toUpperCase());
+  // Bookings and people who rejoin have answered already.
+  const saidBefore = booked || answered !== null;
+  const savedAnswers = saidBefore ? (answered?.length ? answered : null) : readAnswers(queue?.questions, answers);
 
   const parsedGroupSize = parseInt(groupSize, 10);
   const safeGroupSize = (!isNaN(parsedGroupSize) && parsedGroupSize >= 1 && parsedGroupSize <= 10)
@@ -177,6 +183,7 @@ async function issueToken({ service = 'general', email = null, priority = 'norma
     groupSize: safeGroupSize,
     patientName: patientName ? String(patientName).trim().slice(0, 100) : null,
     note: note ? String(note).trim().slice(0, 500) : null,
+    answers: savedAnswers,
     referred: false,
   };
   await db.ref('queue').update({ [`tokens/${id}`]: tokenRecord, ...boardUpdate(tokenRecord) });
@@ -677,6 +684,7 @@ async function requeueToken(tokenId) {
       priority: token.priority || 'normal',
       groupSize: token.groupSize || 1,
       patientName: token.patientName || null,
+      answered: token.answers || [],
     });
   } catch (err) {
     await db.ref(`queue/tokens/${tokenId}/requeued`).remove();

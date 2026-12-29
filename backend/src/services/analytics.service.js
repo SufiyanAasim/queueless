@@ -123,7 +123,8 @@ async function upsertTokenRecord(token) {
   if (!config.analytics.mongo.uri || !token || !token.id) return;
   try {
     const col = await getMongoTokensCollection();
-    const { id, ...rest } = token;
+    // What customers answered is theirs, and goes when the queue is cleared.
+    const { id, answers, ...rest } = token;
     await col.updateOne(
       { _id: id },
       { $set: { ...rest, id, updatedAt: Date.now() } },

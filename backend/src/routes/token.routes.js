@@ -11,6 +11,8 @@ const takeTokenSchema = Joi.object({
   groupSize: Joi.number().integer().min(1).max(10).default(1),
   patientName: Joi.string().max(100).optional().allow('', null),
   note: Joi.string().max(500).optional().allow('', null),
+  // Question id to answer, checked against the counter's own questions.
+  answers: Joi.object().pattern(/^[a-z0-9]{4,12}$/, Joi.string().max(200).allow('', null)).max(10).optional().allow(null),
 });
 
 const tokenIdParamSchema = Joi.object({
