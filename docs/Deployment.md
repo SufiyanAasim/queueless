@@ -48,9 +48,10 @@ docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the
-repository root and publishes immutable version and commit-SHA tags plus the
-moving `latest` tag. The OCI source label links the package back to this
-repository.
+repository root and publishes a version tag, a commit-SHA tag and the moving
+`latest` tag. It runs only when you start it, under **Actions > Publish GitHub
+Package**, so do that after each release. The OCI source label links the package
+back to this repository.
 
 ## Firebase
 
@@ -102,7 +103,7 @@ What to set where:
 
 | Where | What | Needed for |
 |-------|------|------------|
-| MongoDB Atlas | Nothing new. Only the backend connects, so the access list can stay closed | |
+| MongoDB Atlas | Nothing new. Only the backend connects, so the access list needs only the outbound addresses of Render | |
 | GitHub | The secret `TRAINING_KEY`, the variable `BACKEND_URL`, and the pull request permission | Training |
 | Render | `TRAINING_KEY`. `MONGO_URI` is already there when `ANALYTICS_SINK=mongo`. `TRAINING_REPO` only in a fork | Training, saving visits, the Model training page |
 | Vercel | Nothing new | |
@@ -118,6 +119,8 @@ Setup, once:
    **variable** `BACKEND_URL`, such as `https://example.onrender.com`.
 4. Under **Settings > Actions > General > Workflow permissions**, tick **Allow
    GitHub Actions to create and approve pull requests**.
+5. Run it once with the dry run ticked. The summary says how many finished visits
+   it found, and nothing is changed.
 
 The usual checks on these pull requests start after you press **Approve
 workflows to run**. The backend tests have already passed with the new model by

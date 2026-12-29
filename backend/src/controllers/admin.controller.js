@@ -12,6 +12,7 @@ const { forgetSession } = require('../services/session.service');
 const { parseUsername, parsePassword } = require('../utils/account');
 const { refs } = require('../config/firebase');
 const branchService = require('../services/branch.service');
+const { isMissed } = require('../services/appointmentMerge.service');
 const { localDate, localTime } = require('../utils/localTime');
 const config = require('../config/env');
 
@@ -383,7 +384,8 @@ async function listAppointments(req, res) {
     const db2 = `${b.date}T${b.timeSlot}`;
     return da < db2 ? -1 : da > db2 ? 1 : 0;
   });
-  res.json(all);
+  // Worked out here, so it is right even when the server slept past the limit.
+  res.json(all.map(a => (isMissed(a) ? { ...a, status: 'missed' } : a)));
 }
 
 async function cancelAppointment(req, res) {

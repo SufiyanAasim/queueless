@@ -9,7 +9,7 @@ import FilterTabs from '../components/FilterTabs.jsx';
 import { Chip, Empty, Loading, Notice, Page, PageHeader } from '../components/ui.jsx';
 
 const STATUS = {
-  pending: ['To confirm', 'warn'], confirmed: ['Confirmed', 'success'], cancelled: ['Cancelled', ''],
+  pending: ['To confirm', 'warn'], confirmed: ['Confirmed', 'success'], missed: ['Missed', 'warn'], cancelled: ['Cancelled', ''],
 };
 
 export default function AdminAppointments() {
@@ -58,7 +58,7 @@ export default function AdminAppointments() {
       {error && <Notice tone="error" className="mb-4">{error}</Notice>}
       <FilterTabs
         label="Show appointments" value={filter} onChange={setFilter}
-        options={[['pending', 'To confirm', count('pending')], ['confirmed', 'Confirmed', count('confirmed')], ['cancelled', 'Cancelled', count('cancelled')], ['all', 'All', all.length]]}
+        options={[['pending', 'To confirm', count('pending')], ['confirmed', 'Confirmed', count('confirmed')], ['missed', 'Missed', count('missed')], ['cancelled', 'Cancelled', count('cancelled')], ['all', 'All', all.length]]}
       />
       {!items ? <Loading>Loading appointments</Loading> : ordered.length === 0 ? (
         <Empty title="Nothing here">{filter === 'pending' ? 'New booking requests show up in this list.' : 'No appointments match this filter.'}</Empty>
