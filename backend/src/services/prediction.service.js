@@ -192,4 +192,4 @@ async function getPredictions() {
   };
 }
 
-module.exports = { getPredictions, blendServiceSeconds };
+module.exports = { getPredictions, blendServiceSeconds, loadModel };

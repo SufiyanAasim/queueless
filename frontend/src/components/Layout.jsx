@@ -30,6 +30,7 @@ const ADMIN_NAV = [
   ['Insights', [
     ['/admin/analytics', 'Analytics', 'chart'],
     ['/admin/report', 'Traffic report', 'doc'],
+    ['/admin/training', 'Model training', 'model'],
     ['/admin/feedback', 'Feedback', 'message'],
     ['/assistant', 'Assistant', 'help'],
   ]],

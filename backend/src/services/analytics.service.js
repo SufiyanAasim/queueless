@@ -441,4 +441,4 @@ async function close() {
   mongoTokensCollection = null;
 }
 
-module.exports = { logEvent, close, exportEventsCsv, CSV_COLUMNS, getTrafficStats, busyHours, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };
+module.exports = { logEvent, close, getMongoDb, exportEventsCsv, CSV_COLUMNS, getTrafficStats, busyHours, serviceSecondsFor, getStaffMetrics, upsertTokenRecord };

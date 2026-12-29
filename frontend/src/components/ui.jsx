@@ -8,6 +8,7 @@ const PATHS = {
   calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   list: 'M4 6h16M4 12h16M4 18h10',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  model: 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM10.5 7.5L6.5 16M13.5 7.5l4 8.5M8 19h8',
   doc: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
   message: 'M4 5h16v11H9l-5 4z',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',

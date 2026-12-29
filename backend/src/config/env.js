@@ -33,6 +33,9 @@ const envSchema = Joi.object({
   MONGO_COLLECTION: Joi.string().default('queue_events'),
   MONGO_TOKENS_COLLECTION: Joi.string().default('tokens'),
 
+  // Public GitHub repository whose retraining runs the admin page shows. Blank hides them.
+  TRAINING_REPO: Joi.string().pattern(/^[\w.-]+\/[\w.-]+$/).allow('').default('SufiyanAasim/queueless'),
+
   // Email (optional - if omitted, token emails are silently skipped)
   SMTP_HOST: Joi.string().optional(),
   SMTP_PORT: Joi.number().integer().default(587),
@@ -100,6 +103,8 @@ module.exports = {
       tokensCollection: env.MONGO_TOKENS_COLLECTION,
     },
   },
+
+  training: { repo: env.TRAINING_REPO },
 
   email: {
     host: env.SMTP_HOST || null,

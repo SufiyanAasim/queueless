@@ -5,6 +5,7 @@ const autoModeService = require('../services/autoMode.service');
 const staffService = require('../services/staff.service');
 const analyticsService = require('../services/analytics.service');
 const predictionService = require('../services/prediction.service');
+const trainingService = require('../services/training.service');
 const auditService = require('../services/audit.service');
 const authService = require('../services/auth.service');
 const { forgetSession } = require('../services/session.service');
@@ -111,6 +112,10 @@ async function getStaffMetrics(req, res) {
 async function getPredictions(req, res) {
   const data = await predictionService.getPredictions();
   res.json(data);
+}
+
+async function getTraining(req, res) {
+  res.json(await trainingService.getTrainingStatus());
 }
 
 async function getAuditLog(req, res) {
@@ -477,7 +482,7 @@ async function setAdminRole(req, res) {
 module.exports = {
   finishToken, recallToken, returnToken, setStaffDesk,
   callNext, callNextPriority, pause, resume, activeQueue, reset,
-  getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getAuditLog,
+  getAnalytics, exportAnalyticsCsv, getStaffMetrics, getPredictions, getTraining, getAuditLog,
   startAutoMode, stopAutoMode, getAutoModeStatus,
   getAppConfig, updateAppConfig, sendSummary,
   getFeedback,

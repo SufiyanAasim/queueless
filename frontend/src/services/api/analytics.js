@@ -7,3 +7,6 @@ export const apiFeedback     = () => api.get('/admin/feedback').then(r => r.data
 
 // Predictive insights (queue-load forecast + explainable recommendations).
 export const apiPredictions = () => api.get('/admin/predictions').then(r => r.data);
+
+// Weekly model retraining: cluster, data, last runs and the model in use.
+export const apiTraining = () => api.get('/admin/training', { timeout: 20_000 }).then(r => r.data);

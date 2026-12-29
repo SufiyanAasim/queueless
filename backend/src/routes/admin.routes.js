@@ -20,6 +20,7 @@ router.get('/analytics',                asyncHandler(controller.getAnalytics));
 router.get('/analytics/export',         asyncHandler(controller.exportAnalyticsCsv));
 router.get('/analytics/staff',          asyncHandler(controller.getStaffMetrics));
 router.get('/predictions',              asyncHandler(controller.getPredictions));
+router.get('/training',                 asyncHandler(controller.getTraining));
 router.get('/audit',                    asyncHandler(controller.getAuditLog));
 
 router.get('/auto-mode',                asyncHandler(controller.getAutoModeStatus));
