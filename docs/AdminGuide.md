@@ -101,6 +101,16 @@ A screen at the entrance where visitors touch a service and get a ticket. Under
 - One network address can take 10 tokens a minute. Phones on the same Wi-Fi
   count too.
 
+## Bookings (`/admin/appointments`)
+
+Customers book at `/book`. Confirm or cancel each request here. When its time
+comes, a confirmed booking joins the priority line by itself.
+
+On free hosting the server sleeps when nobody uses it. When it wakes, it adds the
+bookings it slept through, up to 30 minutes after their time and on the same day.
+Each booking gets one token. Later than that, it is listed under **Missed**: if
+the customer is there, give them a token at the desk.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /
