@@ -41,6 +41,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Test the retraining rules
+        run: python -m unittest discover -s tests
+
       - name: Run pipeline (small dataset, no charts)
         run: python run_pipeline.py --days 7 --avg-per-day 80 --skip-charts
 

@@ -83,6 +83,40 @@ python models/train_predictor.py --out ../backend/models/predictions.json
 Commit the regenerated `backend/models/predictions.json` so production
 serves trained predictions (heuristic fallback otherwise).
 
+### Weekly retraining
+
+`.github/workflows/model-retraining.yml` does this by itself every Monday, or
+from **Actions > Model Retraining > Run workflow** (tick the dry run to compare
+the models only). It fetches the last 180 days of events from MongoDB, trains a
+new model, and opens a pull request if that model is at least 1% closer on the
+newest visits. Merging deploys it. Reverting the merge brings the old one back.
+
+It changes nothing while there are fewer than 100 finished visits over 5 days,
+or fewer than 30 visits since the live model was trained. Visits that auto mode
+closed are left out, and the run fails if the data looks broken.
+
+Setup, once:
+
+1. The backend must have `MONGO_URI` set, so that events reach MongoDB.
+2. In Atlas, add a database user with the **read** role on `queueless` only, and
+   allow GitHub's runners under Network Access. Their addresses change, so this
+   usually means `0.0.0.0/0` with a long random password.
+3. In GitHub, under **Settings > Secrets and variables > Actions**, add the
+   secret `ANALYTICS_MONGO_URI` with that user's connection string. If the
+   backend uses other names, add the variables `MONGO_DB`, `MONGO_COLLECTION`
+   and `MONGO_TOKENS_COLLECTION`.
+4. Under **Settings > Actions > General > Workflow permissions**, tick **Allow
+   GitHub Actions to create and approve pull requests**.
+
+The usual checks on these pull requests start after you press **Approve
+workflows to run**. The backend tests have already passed with the new model by
+then. GitHub pauses scheduled workflows in a public repository after 60 days
+without activity; the Actions page has a button to turn them on again.
+
+The events are never uploaded, and staff names and token numbers are not even
+fetched. The model file is as public as the repository: it shows counter names,
+typical visit lengths, visit counts and busy hours.
+
 ## Environment variables
 
 | Variable | Module | Required | Default | Description |

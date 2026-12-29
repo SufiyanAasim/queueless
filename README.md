@@ -343,6 +343,7 @@ queueless/
 │   ├── backend-ci.yml              # Jest tests on every push
 │   ├── frontend-ci.yml             # Vite build verification
 │   ├── analytics-ci.yml            # Python pipeline smoke test
+│   ├── model-retraining.yml        # Weekly retraining on real visits, proposed as a pull request
 │   └── firebase-rules.yml          # Deploy RTDB rules on rules file change
 │
 ├── render.yaml                     # Render blueprint (build + start + env schema)
@@ -369,6 +370,7 @@ frontend/src/
 └── hooks/useQueues.js · utils/queueRegistry.js   # Custom-queue resolution
 
 analytics/models/train_predictor.py   # Typical visits, arrivals and limits → predictions.json
+analytics/models/retrain.py           # Weekly retraining: replaces the live model only with a better one
 ```
 
 ---

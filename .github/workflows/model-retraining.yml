@@ -1,0 +1,154 @@
+name: Model Retraining
+
+# ----------------------------------------------------------------------------
+# Trains the prediction model on the real visits in MongoDB once a week. If the
+# new model beats the live one on the newest visits, a pull request is opened
+# with it. Merging that pull request deploys the model with the backend, and
+# reverting it brings the old model back.
+#
+# Needs the repository secret ANALYTICS_MONGO_URI (a read-only database user).
+# Without it the job ends early and changes nothing. Setup: docs/Deployment.md.
+#
+# This repository is public. The events stay on the runner and are never
+# uploaded; only the model and its scores leave the job.
+# ----------------------------------------------------------------------------
+
+on:
+  schedule:
+    - cron: '17 22 * * 0'   # Mondays, 03:17 in Pakistan
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compare the models without opening a pull request
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-retraining
+
+jobs:
+  train:
+    name: Train and compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.compare.outputs.outcome }}
+    steps:
+      - name: Look for the database secret
+        id: setup
+        env:
+          MONGO_URI: ${{ secrets.ANALYTICS_MONGO_URI }}
+        run: |
+          if [ -n "$MONGO_URI" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::ANALYTICS_MONGO_URI is not set, so nothing was trained. See docs/Deployment.md."
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.ready
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        if: steps.setup.outputs.ready
+        with:
+          python-version: '3.12'
+
+      - name: Install the training packages
+        if: steps.setup.outputs.ready
+        working-directory: analytics
+        run: |
+          grep -E '^(pandas|numpy|scikit-learn|pymongo)[<>=]' requirements.txt > "$RUNNER_TEMP/training.txt"
+          pip install -r "$RUNNER_TEMP/training.txt"
+
+      - name: Fetch the events
+        if: steps.setup.outputs.ready
+        working-directory: analytics
+        env:
+          MONGO_URI: ${{ secrets.ANALYTICS_MONGO_URI }}
+          MONGO_DB: ${{ vars.MONGO_DB }}
+          MONGO_COLLECTION: ${{ vars.MONGO_COLLECTION }}
+          MONGO_TOKENS_COLLECTION: ${{ vars.MONGO_TOKENS_COLLECTION }}
+        run: python data_collection/training_export.py --out "$RUNNER_TEMP/events.csv"
+
+      - name: Train and compare with the live model
+        id: compare
+        if: steps.setup.outputs.ready
+        working-directory: analytics
+        run: |
+          status=0
+          python models/retrain.py --csv "$RUNNER_TEMP/events.csv" \
+            --out "$RUNNER_TEMP/result/predictions.json" --report "$RUNNER_TEMP/result/report.md" || status=$?
+          if [ -f "$RUNNER_TEMP/result/report.md" ]; then cat "$RUNNER_TEMP/result/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $status
+
+      # The checks on a pull request that a workflow opens wait until someone
+      # approves them, so the backend is tested with the new model here as well.
+      - uses: actions/setup-node@v7
+        if: steps.compare.outputs.outcome == 'promote'
+        with:
+          node-version: '26'
+
+      - name: Test the backend with the new model
+        if: steps.compare.outputs.outcome == 'promote'
+        working-directory: backend
+        run: |
+          cp "$RUNNER_TEMP/result/predictions.json" models/predictions.json
+          npm ci
+          npm test
+
+      - uses: actions/upload-artifact@v7
+        if: steps.compare.outputs.outcome == 'promote'
+        with:
+          name: retrained-model
+          path: ${{ runner.temp }}/result
+          retention-days: 7
+
+  propose:
+    name: Open a pull request
+    needs: train
+    if: needs.train.outputs.outcome == 'promote' && !inputs.dry_run && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: model/retrained-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: retrained-model
+          path: ${{ runner.temp }}/result
+
+      - name: Open the pull request
+        run: |
+          waiting=$(gh pr list --state open --json url,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("model/retrained-"))][0].url // empty')
+          if [ -n "$waiting" ]; then
+            echo "::notice::An earlier model is still waiting for a decision: $waiting"
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/result/predictions.json" backend/models/predictions.json
+          {
+            cat "$RUNNER_TEMP/result/report.md"
+            printf '\nThe backend tests passed with this model. Merging deploys it, and reverting the merge brings the old one back.\n'
+          } > "$RUNNER_TEMP/body.md"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git commit -m 'chore(model): retrain on recent visits' backend/models/predictions.json
+          git push origin "$BRANCH"
+          if ! gh pr create --base main --head "$BRANCH" \
+            --title 'chore(model): retrain on recent visits' --body-file "$RUNNER_TEMP/body.md"; then
+            git push origin --delete "$BRANCH"
+            echo "::error::Could not open the pull request. Allow it under Settings > Actions > General > Workflow permissions."
+            exit 1
+          fi
