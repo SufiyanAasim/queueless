@@ -4,6 +4,9 @@ No app install — everything runs in the browser.
 
 ## Take a token (`/take`)
 
+If there are several branches, choose the one you are visiting. Your device
+remembers it, and you can change it at the top of the page.
+
 1. Pick a service — each card shows the live waiting count and estimated
    wait (computed from real observed service times, not a fixed number).
    A counter can also show **Closed**, **Full** or **No more today**.

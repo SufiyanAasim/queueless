@@ -42,7 +42,7 @@ ci/<short-name>          workflows / pipelines    ci/github-actions
 perf/<short-name>        performance              perf/analytics-cache
 security/<short-name>    security hardening       security/rate-limits
 hotfix/<short-name>      urgent production fix    hotfix/login
-release/vX.Y.Z           release stabilisation    release/v1.9.5
+release/vX.Y.Z           release stabilisation    release/v2.0.0
 ```
 
 ## Commit convention

@@ -1,7 +1,7 @@
 export const RELEASE = Object.freeze({
-  version: '1.9.5',
-  codename: 'Vega',
-  milestone: 'Reception',
+  version: '2.0.0',
+  codename: 'Atlas',
+  milestone: 'Reach',
 });
 
 export const RELEASE_BADGE = `Version ${RELEASE.version} “${RELEASE.codename}”`;

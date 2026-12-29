@@ -4,6 +4,7 @@
 
 | Version | Supported |
 |---------|-----------|
+| 2.0.x   | ✅        |
 | 1.9.x   | ✅        |
 | 1.8.x   | ✅        |
 | 1.7.x   | ✅        |
@@ -45,10 +46,13 @@ Out of scope:
 - Browsers cannot write to Firebase RTDB; every write goes through the
   Express API using the Admin SDK.
 - Browsers can read only the queue state, the public board, the notice and
-  content-free signals. Names, notes, emails and ticket ids are not among them.
+  content-free signals, in every branch. Names, notes, emails and ticket ids are not among them.
 - A ticket link is a secret: it is kept out of logs, referrers and analytics.
 - Every signed-in request checks that the account still exists and still has
   its role. Changing a password ends all other sessions.
+- Staff can only act in their own branch, and an admin only in the branches they
+  were given. The server checks this on every request, whatever branch the
+  browser asks for.
 - Message, notification, and file **content** is served only via the API
   after server-side membership checks; RTDB carries content-free
   "signal" nodes for real-time refresh.

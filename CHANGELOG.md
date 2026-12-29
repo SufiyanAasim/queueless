@@ -4,6 +4,36 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v2.0.0 — Atlas
+
+Codename **Atlas** · _Reach_. One installation can now run several branches.
+
+### 🏢 Branches
+
+- Each branch has its own queues, settings, display board, bookings, feedback, staff and reports.
+- **Branches** in the admin portal shows today's figures of all of them side by side. Add, rename, close or reopen one there.
+- A new branch can copy the counters, hours, questions and rules of another.
+- An installation with one branch looks and works as before.
+
+### 👥 People
+
+- Staff work in one branch and can be moved to another.
+- An admin can be limited to some branches. The server enforces it on every request.
+- Accounts, messages, shared files, the audit log and the forecast model stay shared.
+
+### 📱 Customers
+
+- Customers choose their branch once and can change it at the top of the page.
+- A token's link and code open the right branch by themselves.
+- Links and codes for the kiosk and the home page name their branch.
+- The customer pages also work in a browser that blocks storage.
+
+### 🧪 Tests
+
+- The backend has 198 tests, and the training scripts have 13.
+
+---
+
 ## QueueLess v1.9.5 — Vega
 
 Codename **Vega** · _Reception_. The front desk runs itself: visitors take a printed token at the entrance, and counters keep their own week.

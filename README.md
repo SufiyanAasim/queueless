@@ -7,14 +7,14 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.9.5-blue)
-[![Container](https://img.shields.io/badge/GHCR-v1.9.5-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
-![Release](https://img.shields.io/badge/release-Vega%20%E2%80%94%20Reception-8A2BE2)
+![Version](https://img.shields.io/badge/version-2.0.0-blue)
+[![Container](https://img.shields.io/badge/GHCR-v2.0.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Atlas%20%E2%80%94%20Reach-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-180%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-198%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -28,7 +28,7 @@ their number is called. No app download, no accounts for customers.
 ---
 
 **Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
-**Latest release:** v1.9.5 — Vega _(Reception)_
+**Latest release:** v2.0.0 — Atlas _(Reach)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -80,6 +80,12 @@ _Taken with demo data. Model training is from v1.9.0, the kiosk from v1.9.5, the
 - **QR code on home page** — scan to join the queue without typing a URL
 - **Email tracking link** — optional email with token number and live-tracking link
 - **Feedback** — submit a star rating + comment after being served
+
+### Several branches
+- **One installation, many places** — every branch has its own queues, settings, display board, staff and reports
+- **Side by side** — today's figures of all branches at `/admin/branches`; add, rename, close or reopen one there
+- **The right people** — staff work in one branch, and an admin can be limited to some
+- **The right line** — customers choose their branch once, and a token's link always opens its own
 
 ### Admin portal (`/admin`)
 - **Live dashboard** — real-time queue state per service with priority section, waiting list, serving-now card
@@ -177,7 +183,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Joi | — | Request validation and environment variable schema |
 | express-rate-limit | — | Brute-force protection on PIN and login routes |
 | nodemailer | — | Optional token email with tracking link |
-| Jest + Supertest | — | Unit and integration tests (180 tests) |
+| Jest + Supertest | — | Unit and integration tests (198 tests) |
 | AI provider layer | — | Pluggable `AIProvider` (grounded default + OpenAI/Groq/OpenRouter/Ollama/Gemini) with RAG over verified data |
 | Event bus | Node `EventEmitter` | Application-wide events decoupling queue, messaging, and notification modules |
 
@@ -225,11 +231,14 @@ queueless/
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── env.js              # Joi environment validation
+│   │   │   ├── branch.js           # The branch of the current request, token ids per branch
+│   │   │   ├── refs.js             # Every database path: per branch or shared
 │   │   │   └── firebase.js         # Admin SDK init + database refs
 │   │   ├── services/
 │   │   │   ├── queue.service.js    # Token issuance, call next (regular + priority), skip, expiry,
 │   │   │   │                       # per-service pause, re-queue, groupSize, staffUsername attribution
 │   │   │   ├── auth.service.js     # Admin login, password change, profile
+│   │   │   ├── branch.service.js   # Add, rename, close and compare branches; who may use them
 │   │   │   ├── staff.service.js    # Staff CRUD, PIN login, profile
 │   │   │   ├── analytics.service.js# Dual-write (MongoDB + CSV), traffic stats, Firebase cross-ref,
 │   │   │   │                       # staff performance metrics aggregation
@@ -252,6 +261,7 @@ queueless/
 │   │   │   └── index.js            # /announcement, /appointments — public reads/posts
 │   │   ├── middleware/
 │   │   │   ├── auth.js             # JWT verification, role + service claim extraction
+│   │   │   ├── branch.js           # Settles the branch of a request
 │   │   │   ├── validate.js         # Joi request body validation
 │   │   │   └── errorHandler.js     # Centralised error responses
 │   │   ├── utils/asyncHandler.js
@@ -283,6 +293,7 @@ queueless/
 │   │   │   ├── AdminTraining.jsx   # Retraining status: cluster, data, runs, model
 │   │   │   ├── AdminAppointments.jsx # Appointment list with confirm/cancel
 │   │   │   ├── AdminStaff.jsx      # Create/remove staff, live presence, PIN
+│   │   │   ├── AdminBranches.jsx   # Branches side by side, add and close
 │   │   │   ├── AdminManage.jsx     # Multi-admin account management (up to 10)
 │   │   │   ├── AdminFeedback.jsx   # Customer ratings, record verbal feedback
 │   │   │   ├── AdminSetup.jsx      # Org name, industry, display message, SLA, auto-reset time
@@ -313,6 +324,7 @@ queueless/
 │   │   │                           # (apiCallNext/Priority carry staffUsername)
 │   │   ├── index.css               # Tailwind theme (colours, fonts, radii) and shared classes
 │   │   ├── i18n/ur.js              # Urdu text for the customer pages
+│   │   ├── utils/branch.js         # Which branch this tab shows
 │   │   ├── utils/industry.js       # 4 industry profiles, getServices(), getServiceLabel()
 │   │   └── firebase.js             # Firebase client SDK init
 │   ├── vite.config.js
@@ -562,6 +574,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
+| [v2.0.0](docs/releases/v2.0.0.md) | **Atlas** | Reach | Several branches in one installation, each with its own queues, staff and reports; branch choice for customers, branch access per admin, all branches side by side |
 | [v1.9.5](docs/releases/v1.9.5.md) | **Vega** | Reception | Hours per weekday, holidays, questions before a token, and a customer kiosk with printed tickets |
 | [v1.9.0](docs/releases/v1.9.0.md) | **Cygnus** | Tuning | A Model training page for admins: database cluster health, progress towards the next retraining, the weekly runs and the model in use |
 | [v1.8.5](docs/releases/v1.8.5.md) | **Lyra** | Grid | Express 5, Nodemailer 11, MongoDB 8 driver, Tailwind CSS 4 and Firebase 13, and a weekly workflow that retrains the forecast on real visits |
@@ -584,7 +597,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **180 tests** (Jest + Supertest) covering the
+The backend ships **198 tests** (Jest + Supertest) covering the
 queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
@@ -595,7 +608,7 @@ cd backend && npm test
 
 The frontend gate is the production build (`npm run build`); UI flows are
 verified manually in **both light and dark mode**. The analytics pipeline
-has a CI smoke test and 12 tests for the retraining rules
+has a CI smoke test and 13 tests for the retraining rules
 (`python -m unittest discover -s tests`).
 See [docs/Development.md](docs/Development.md).
 

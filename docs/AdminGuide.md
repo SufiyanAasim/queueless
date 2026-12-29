@@ -15,8 +15,30 @@ one regular customer after every one to five priority ones. You can also stop
 giving out tokens once the people waiting fill the time until closing.
 
 **Daily summary by email**: up to five addresses and a time. The email has
-the day's totals and no customer names. It needs the SMTP settings on the
+the day's totals and no customer names. Each branch sends its own. It needs the SMTP settings on the
 server.
+
+## Branches (`/admin/branches`)
+
+Each branch has its own queues, settings, holidays, display board, bookings,
+feedback, staff and reports. The list at the top of the menu says which one you
+are looking at, and switches to another.
+
+- **Add a branch**: give it a name and choose whose counters to copy. Then switch
+  to it, check its settings, and add its staff.
+- **Compare**: the page shows today's figures of every branch and refreshes every
+  30 seconds.
+- **Close a branch**: possible once nobody is in line. Customers can no longer
+  choose it and its staff cannot work there. Nothing is deleted, and **Open
+  again** brings it back. The first branch cannot be closed.
+- **Staff** work in one branch. Move them on the **Staff** page, then check their
+  counter and desk in the new branch.
+- **Admins** can use every branch, or only the ones you tick on the **Admins**
+  page. Only an administrator of every branch can manage admins and branches.
+
+Messages, shared files, the audit log and the forecast model are shared by all
+branches. Open the display board and the kiosk from the branch they stand in: the
+address then keeps that branch.
 
 ## Display board (`/display`)
 

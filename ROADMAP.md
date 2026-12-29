@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned direction after **v1.9.5 "Vega"**. Order and scope may change;
+Planned direction after **v2.0.0 "Atlas"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
@@ -16,8 +16,9 @@ items graduate into GitHub milestones when work begins.
 
 - **PWA / offline resilience** — installable app, offline token view,
   reconnect handling for spotty networks.
-- **Multi-organisation support** — one deployment serving multiple
-  branches/orgs with isolated queues, staff, and analytics.
+- **Multi-organisation support** — separate organisations in one deployment,
+  each with its own accounts and branches.
+- **A forecast per branch** — once a branch has enough visits of its own.
 - **Deeper ML** — arrival forecasting surfaced on the dashboard,
   anomaly alerts wired into the Notification Center.
 - **More languages** — further packs beside Urdu for customer-facing
@@ -33,6 +34,7 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Several branches with their own queues, staff and reports (Atlas)
 - ✅ Hours per weekday, holidays, questions before a token and a customer
   kiosk (Vega)
 - ✅ Model training page: cluster health, data progress and weekly runs

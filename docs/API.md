@@ -8,12 +8,31 @@ public. Errors return `{ "error": "<message>" }` with a proper status code
 Auth tiers: **public** · **staff** (staff or any admin tier) ·
 **admin** (manager+) · **superadmin**.
 
+## Branches
+
+With several branches, send `X-Branch: <id>` to say which one a request is
+about. Without it, the first branch (`main`) is meant. Token ids carry their
+branch, so `/tokens/:id` and `/feedback` need no header, and staff always act in
+their own branch.
+
+An unknown or closed branch returns 404 with code `BRANCH`. An admin without
+access gets 403 with code `BRANCH_DENIED` and `branches`, the ids they may use.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/admin/branches` | admin | The branches this admin may use, with today's figures |
+| POST | `/admin/branches` | admin+ of every branch | `{name, location?, copyFrom?}` |
+| PUT | `/admin/branches/:id` | admin+ of every branch | Rename `{name}` |
+| PUT | `/admin/branches/:id/archive` | admin+ of every branch | Close or reopen `{archived}`. 409 while people are in line. `main` cannot be closed |
+| PUT | `/admin/staff/:username/branch` | admin of both branches | Move `{branch}` |
+| PUT | `/admin/admins/:username/branches` | admin+ of every branch | `{branches: [ids]}`, or `null` for all |
+
 ## Health & config
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/health` | public | Liveness probe |
-| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
+| GET | `/config` | public | Org config, `branch` and the open `branches` + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
 | GET | `/announcement` | public | Current broadcast banner |
 
 ## Tokens (customer)
@@ -87,7 +106,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 |--------|----------|-------------|
 | GET | `/admin/analytics` | Traffic stats for the last 28 days: peaks, distribution, trend, drop-off |
 | GET | `/admin/analytics/staff` | Per-staff performance (Mongo aggregation) |
-| GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) |
+| GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) of the current branch |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
 | GET | `/admin/training` | Retraining status: `{model, cluster, visits, pipeline}`. Each part has its own `state`, so one that is down does not hide the others |
 | GET | `/admin/audit` | Append-only audit log (last 200) |
@@ -99,7 +118,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | GET | `/admin/staff` · POST · DELETE `/admin/staff/:username` | admin | Staff CRUD |
 | PUT | `/admin/staff/:username/service` | admin | Assign to queue |
 | GET | `/admin/admins` | admin | List admin accounts |
-| POST | `/admin/admins` | admin+ | Create `{username, password, displayName?, role: admin\|manager}` |
+| POST | `/admin/admins` | admin+ | Create `{username, password, displayName?, role: admin\|manager, branches?}` |
 | PUT | `/admin/admins/:username/role` | superadmin | Change role |
 | DELETE | `/admin/admins/:username` | admin+ | Delete (superadmin protected) |
 | GET/PUT | `/admin/profile` · POST `/admin/change-password` | admin | Own account |

@@ -5,6 +5,9 @@
 - `/staff/login` — username + password.
 - `/kiosk` — full-screen PIN pad for shared counter terminals.
 
+You work in one branch. An admin can move you to another, and you then see that
+branch's line.
+
 Sessions expire automatically; you'll be returned to login with a notice.
 
 ## Your queue (`/staff`)

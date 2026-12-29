@@ -43,8 +43,8 @@ PRs get preview URLs.
 The production backend image is published to GitHub Container Registry:
 
 ```bash
-docker pull ghcr.io/sufiyanaasim/queueless:v1.9.5
-docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v1.9.5
+docker pull ghcr.io/sufiyanaasim/queueless:v2.0.0
+docker run --env-file backend/.env -p 4000:4000 ghcr.io/sufiyanaasim/queueless:v2.0.0
 ```
 
 The **Publish GitHub Package** workflow builds `backend/Dockerfile` from the
@@ -64,6 +64,9 @@ firebase deploy --only functions         # optional (needs Blaze for functions)
 
 Deploy the rules together with a backend and a frontend that use the public
 `queue/board`. Older frontends read `queue/tokens`, which the rules now close.
+
+From v2.0.0 the rules also open the public nodes of every branch. Deploy them
+before you add a second branch. No new environment variable is needed.
 
 Rules auto-deploy from CI on changes to `firebase/database.rules.json`
 (set the `FIREBASE_SERVICE_ACCOUNT` repo secret). The app stays on the

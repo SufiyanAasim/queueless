@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.9.5", ... }
+curl https://<backend>/                  # → { version: "2.0.0", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -39,6 +39,23 @@ API while the live connection is down, so the queue keeps working.
 
 The public board is built when the backend starts. Redeploy or restart the
 backend, then deploy the database rules.
+
+## Another branch does not update live
+
+The database rules are older than v2.0.0 and do not open `branches/<id>/queue`
+for reading. Deploy them: `cd firebase && firebase deploy --only database`. The
+pages keep asking the API meanwhile, only more slowly.
+
+## A screen shows the wrong branch
+
+Each device remembers its last branch. Open the address with the branch in it,
+such as `/display?branch=karachi-clifton`, or change it at the top of a customer
+page.
+
+## "Your branch is closed"
+
+An admin closed the branch this person works in. Reopen it under **Branches**, or
+switch the account to another branch on the **Staff** page after reopening.
 
 ## The display board does not speak
 
