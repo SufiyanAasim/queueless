@@ -111,6 +111,11 @@ bookings it slept through, up to 30 minutes after their time and on the same day
 Each booking gets one token. Later than that, it is listed under **Missed**: if
 the customer is there, give them a token at the desk.
 
+## Feedback (`/admin/feedback`)
+
+Ratings and comments from customers, with the average. To add what someone said at
+the desk, paste the link or ID of their ticket. The visit must be finished.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /

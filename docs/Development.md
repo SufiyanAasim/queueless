@@ -10,7 +10,7 @@ moving them would break both pipelines. Mapping to the conventional layout:
 |--------------|----------------------|
 | `src/` | `frontend/src/`, `backend/src/`, `analytics/` |
 | `tests/` | `backend/tests/` (Jest + Supertest, 204 tests) and `analytics/tests/` (unittest, 17 tests) |
-| `scripts/` | `scripts/` (module-branch publisher) |
+| `scripts/` | `scripts/` (release consistency check, module-branch publisher) |
 | `config/` | `backend/src/config/`, `render.yaml`, `firebase/firebase.json` |
 | `docs/` | `docs/` |
 
@@ -27,6 +27,9 @@ cd frontend
 npm run dev              # http://localhost:5173
 npm run dev:lan          # dev server reachable on your LAN
 npm run build            # production build
+
+# Release metadata (from the root)
+node scripts/check-release-consistency.mjs
 
 # Analytics
 cd analytics
@@ -74,8 +77,8 @@ the API base URL and CORS are LAN-aware.
 
 ## Testing
 
-- Backend: `backend/tests/queue.test.js` mocks the Firebase layer
-  in-memory, so the suite runs with **no external services**. Cover the
+- Backend: the suites in `backend/tests/` mock the Firebase layer
+  in-memory, so they run with **no external services**. Cover the
   happy path and the failure path (401/403/404/400) for every new route.
 - Frontend: the production build is the gate; verify UI flows manually in
   both themes.

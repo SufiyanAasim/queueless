@@ -27,8 +27,16 @@ You need a Firebase project before anything else will work.
 1. Go to [console.firebase.google.com](https://console.firebase.google.com) → **Add project**
 2. Give it a name (e.g. `queueless-dev`) — disable Google Analytics if prompted
 3. Once created, go to **Build → Realtime Database → Create database**
-4. Choose **Start in test mode** for local dev (you can tighten rules later)
+4. Choose **Start in locked mode**. Test mode lets anyone read and change the data
 5. Pick the closest region (Singapore = `asia-southeast1`)
+6. Deploy the rules of this repository, so that the pages update live:
+
+```bash
+npm install -g firebase-tools
+cd firebase
+firebase login
+firebase deploy --only database --project <your-project-id>
+```
 
 ### Get the backend service account key
 
@@ -184,7 +192,7 @@ python models/train_predictor.py
 # → analytics/models/predictions.json  (the backend uses live figures alone if absent)
 ```
 
-The deployed model is retrained every week by GitHub Actions once the database secret is set. See [docs/Deployment.md](docs/Deployment.md#weekly-retraining).
+The deployed model is retrained every week by GitHub Actions once `TRAINING_KEY` and `BACKEND_URL` are set. See [docs/Deployment.md](docs/Deployment.md#weekly-retraining).
 
 ### What gets generated
 
@@ -208,7 +216,7 @@ Or use VS Code with the Jupyter extension — open the `.ipynb` file directly.
 
 ## 5. Cloud Functions (optional)
 
-The Cloud Function expires stale tokens every 5 minutes. For local dev the backend's built-in expiry sweeper handles this, so deploying Firebase Functions is optional.
+The Cloud Function expires stale tokens every 5 minutes. The backend's built-in expiry sweeper already does this for every branch, so deploying Firebase Functions is optional. The function covers the first branch only.
 
 If you want to deploy them:
 
@@ -266,7 +274,8 @@ python run_pipeline.py
 | `http://localhost:5173/display` | TV display board (fullscreen) |
 | `http://localhost:5173/admin/login` | Admin login |
 | `http://localhost:5173/staff/login` | Staff login |
-| `http://localhost:5173/kiosk` | PIN kiosk (fullscreen) |
+| `http://localhost:5173/self-service` | Customer kiosk with printed tickets |
+| `http://localhost:5173/kiosk` | PIN kiosk for staff (fullscreen) |
 | `http://localhost:4000/api/v1/health` | Backend health check |
 
 ---

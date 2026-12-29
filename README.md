@@ -105,7 +105,7 @@ _Taken with demo data. Model training is from v1.9.0, the kiosk from v1.9.5, the
 - **Analytics dashboard** — peak-hour heatmap, hourly bar chart, service distribution, staff performance table, CSV export
 - **Detailed report** — full traffic heatmap, drop-off rate, staffing AI suggestions, print to PDF
 - **Model training** — database cluster health, progress towards the next retraining, weekly runs and the model in use at `/admin/training`
-- **Appointment management** — list, confirm, and cancel customer bookings; confirmed appointments auto-merge into the queue ±5 min
+- **Appointment management** — list, confirm, and cancel customer bookings; confirmed appointments join the priority line at their time
 - **Staff management** — create/remove staff, assign services, set PIN for kiosk login, see who is online/offline
 - **Admin accounts** — manage up to 10 admin accounts at `/admin/manage`; bcrypt-hashed passwords
 - **Feedback viewer** — customer ratings and comments with average score; record verbal feedback manually
@@ -245,7 +245,7 @@ queueless/
 │   │   │   ├── autoMode.service.js # ML-assisted auto-call with dynamic interval
 │   │   │   ├── expiry.service.js   # Token expiry sweeper (every 5 min)
 │   │   │   ├── scheduler.service.js# Daily auto-reset scheduler (Asia/Karachi TZ, setInterval)
-│   │   │   ├── appointmentMerge.service.js # Auto-merge confirmed appointments → priority tokens (±5 min)
+│   │   │   ├── appointmentMerge.service.js # Confirmed appointments → priority tokens at their time
 │   │   │   ├── summary.service.js  # The day's totals, sent once a day by email
 │   │   │   └── email.service.js    # Nodemailer (optional)
 │   │   ├── controllers/
@@ -359,12 +359,16 @@ queueless/
 │   └── build_notebook.py
 │
 ├── .github/workflows/
-│   ├── backend-ci.yml              # Jest tests on every push
+│   ├── backend-ci.yml              # Jest tests, then the Render deploy from main
 │   ├── frontend-ci.yml             # Vite build verification
 │   ├── analytics-ci.yml            # Python pipeline smoke test
 │   ├── model-retraining.yml        # Weekly retraining on real visits, proposed as a pull request
-│   └── firebase-rules.yml          # Deploy RTDB rules on rules file change
+│   ├── firebase-rules.yml          # Deploy RTDB rules on rules file change
+│   ├── release-consistency.yml     # Versions, codenames and release notes agree
+│   └── publish-package.yml         # Backend container image, started by hand
 │
+├── scripts/                        # Release consistency check, module-branch publisher
+├── docs/                           # Guides, API reference, release notes
 ├── render.yaml                     # Render blueprint (build + start + env schema)
 ├── LICENSE
 └── README.md
@@ -448,7 +452,9 @@ analytics/models/retrain.py           # Weekly retraining: replaces the live mod
                                        └───────────────────────┘
 ```
 
-### v1.3.x API surface (all under `/api/v1`)
+### Workspace API (all under `/api/v1`)
+
+The full reference is in [docs/API.md](docs/API.md).
 
 | Module | Endpoints | Auth |
 |---|---|---|
@@ -461,6 +467,8 @@ analytics/models/retrain.py           # Weekly retraining: replaces the live mod
 | Sharing | `POST/GET /shares`, `DELETE /shares/:id`, `GET /share/:id` (public capability) | admin / staff |
 | Shared files | `POST/GET /uploads`, `GET /uploads/:id`, `DELETE /uploads/:id` | admin / staff |
 | Model training | `GET /admin/training` | admin |
+|  | `GET /training/events` | `TRAINING_KEY` |
+| Branches | `GET/POST /admin/branches`, `PUT /admin/branches/:id`, `PUT /admin/branches/:id/archive`, `PUT /admin/staff/:username/branch`, `PUT /admin/admins/:username/branches` | admin |
 | RBAC + audit | `POST /admin/admins` (role), `PUT /admin/admins/:username/role` (superadmin), `GET /admin/audit` | admin / superadmin |
 
 Message, notification, and file **content is served only via the JWT API**; the Realtime Database holds only **content-free signal nodes** (`signals/messages`, `signals/notifications`) that clients subscribe to for real-time refresh — no Firebase Auth required.
