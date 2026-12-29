@@ -66,14 +66,18 @@ git push origin v2.0.0
 
 ```
 feature/* ─┐
-bugfix/*  ─┼─▶ develop ─▶ release/vX.Y.Z ─▶ main ─▶ (tag vX.Y.Z)
-docs/*    ─┘                                   ▲
-                                    hotfix/* ──┘
+bugfix/*  ─┼─▶ release/vX.Y.Z ─▶ main ─▶ (tag vX.Y.Z)
+docs/*    ─┘                      ▲
+                       hotfix/* ──┘
 ```
 
-- `main` is always deployable; Vercel/Render deploy from it.
+- `main` is always deployable; Vercel, Render and the Firebase rules deploy from
+  it. Changes reach it through a pull request.
 - `release/vX.Y.Z` freezes scope — only fixes and docs land there.
-- `hotfix/*` branches from `main`, merges back to both `main` and `develop`.
+- `hotfix/*` branches from `main` and merges back to it.
+- `analytics`, `backend`, `database` and `frontend` follow `main`. Nothing goes
+  live from them. Bring them up to date after a release.
+- Finished branches are deleted after the merge.
 
 ## Release checklist
 
@@ -87,8 +91,15 @@ docs/*    ─┘                                   ▲
    Security / Documentation). Release notes ≠ changelog: full notes live in
    `docs/releases/vX.Y.Z.md`.
 4. README release table updated; docs cross-checked.
-5. Tag, push, publish the GitHub Release using the release-notes doc.
+5. Merge the pull request. If it holds several releases, choose **Create a merge
+   commit**: a squash leaves one commit, and the earlier releases have none of
+   their own to tag.
 6. Verify production: Vercel build, Render deploy, Firebase rules current.
+7. Tag the commit of each release, push the tags, and publish the GitHub Releases
+   from the oldest to the newest, using the release-notes docs.
+   `node scripts/check-release-consistency.mjs --tags` checks the tags.
+8. Run **Actions > Publish GitHub Package** for the container image. It does not
+   start by itself.
 
 ## Release cycle
 
