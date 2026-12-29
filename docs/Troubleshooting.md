@@ -6,7 +6,7 @@ The deployed **backend is older than the frontend**. These routes exist
 from v1.3.5+; redeploy the Render backend. Verify with:
 
 ```bash
-curl https://<backend>/                  # → { version: "1.8.0", ... }
+curl https://<backend>/                  # → { version: "1.8.5", ... }
 ```
 
 ## AI assistant says "could not reach the operational data"
@@ -72,6 +72,20 @@ same day.
 
 From v1.6.5 the backend only reads files with `schemaVersion: 2`. Retrain with
 `python models/train_predictor.py`.
+
+## The weekly retraining does nothing
+
+Open **Actions > Model Retraining** on GitHub and read the summary of the run.
+
+- *ANALYTICS_MONGO_URI is not set*: add the secret.
+- *Could not read the events from MongoDB*: check the user's password, its read
+  access and the Network Access list in Atlas.
+- *Training needs 100 over 5 days*: there are too few finished visits so far.
+  Visits that auto mode closed do not count.
+- *Could not open the pull request*: allow it under **Settings > Actions >
+  General > Workflow permissions**.
+
+The setup is in [Deployment](Deployment.md#weekly-retraining).
 
 ## npm / vite fails with `Cannot find module 'D:\...\vite.js'` on Windows
 

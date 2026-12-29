@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned direction after **v1.8.0 "Kepler"**. Order and scope may change;
+Planned direction after **v1.8.5 "Lyra"**. Order and scope may change;
 items graduate into GitHub milestones when work begins.
 
 ## Near term
@@ -34,6 +34,8 @@ items graduate into GitHub milestones when work begins.
 
 ## Completed (recent)
 
+- ✅ Major dependency upgrades and weekly model retraining on real visits
+  (Lyra)
 - ✅ Several desks on one line, missed calls, fair turns, opening hours and
   capacity, usual busy hours (Kepler)
 - ✅ Voice calls, Urdu customer pages, running late, daily summary email

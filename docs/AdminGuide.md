@@ -58,6 +58,10 @@ Includes Smart Staffing recommendations, staff performance, predictive
 insights (trained ML with heuristic fallback), and the enriched CSV export
 (token numbers, serving counter, organisation name).
 
+The forecast's model can be retrained on your own visits every week. A better
+model arrives as a pull request on GitHub, and merging it puts it to work. See
+[Weekly retraining](Deployment.md#weekly-retraining) for the setup.
+
 ## Team & accounts
 
 - **Staff** (`/admin/staff`): create staff with service, desk + optional kiosk

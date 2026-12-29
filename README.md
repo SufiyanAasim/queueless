@@ -7,14 +7,14 @@
 
 ### A cloud-native smart token & queue management system
 
-![Version](https://img.shields.io/badge/version-1.8.0-blue)
-[![Container](https://img.shields.io/badge/GHCR-v1.8.0-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
-![Release](https://img.shields.io/badge/release-Kepler%20%E2%80%94%20Orbit-8A2BE2)
+![Version](https://img.shields.io/badge/version-1.8.5-blue)
+[![Container](https://img.shields.io/badge/GHCR-v1.8.5-2496ED?logo=docker&logoColor=white)](https://github.com/users/SufiyanAasim/packages/container/package/queueless)
+![Release](https://img.shields.io/badge/release-Lyra%20%E2%80%94%20Grid-8A2BE2)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite-61DAFB)
 ![Backend](https://img.shields.io/badge/backend-Node%2022%20%2B%20Express-339933)
 ![Realtime](https://img.shields.io/badge/realtime-Firebase%20RTDB-FFCA28)
-![Tests](https://img.shields.io/badge/backend%20tests-120%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-148%20passing-brightgreen)
 ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Replaces paper tokens with a real-time browser experience — customers take a
@@ -28,7 +28,7 @@ their number is called. No app download, no accounts for customers.
 ---
 
 **Author:** Muhammad Sufiyan Aasim · [@SufiyanAasim](https://github.com/SufiyanAasim)<br>
-**Latest release:** v1.8.0 — Kepler _(Orbit)_
+**Latest release:** v1.8.5 — Lyra _(Grid)_
 
 **Docs:** [Architecture](docs/Architecture.md) · [API](docs/API.md) · [Deployment](docs/Deployment.md) · [Development](docs/Development.md) · [Guides](docs/AdminGuide.md) · [Troubleshooting](docs/Troubleshooting.md) · [Release notes](docs/releases)  
 **Community:** [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Roadmap](ROADMAP.md) · [Release process](RELEASE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
@@ -201,7 +201,7 @@ Each Industry Type ships sensible default queues; admins can also add their own 
 | Vercel | Frontend hosting, auto-deploy on push to `main`, SPA rewrites |
 | Render | Backend hosting, auto-deploy via `render.yaml` |
 | Firebase | Realtime Database + Security Rules |
-| GitHub Actions | CI — backend tests, frontend build, Firebase rules deploy |
+| GitHub Actions | CI — backend tests, frontend build, Firebase rules deploy; weekly model retraining |
 
 ---
 
@@ -554,6 +554,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 | Version | Codename | Milestone | Highlights |
 |---|---|---|---|
+| [v1.8.5](docs/releases/v1.8.5.md) | **Lyra** | Grid | Express 5, Nodemailer 11, MongoDB 8 driver, Tailwind CSS 4 and Firebase 13, and a weekly workflow that retrains the forecast on real visits |
 | [v1.8.0](docs/releases/v1.8.0.md) | **Kepler** | Orbit | Several desks on one line, a way back after a missed call, fair turns for priority customers, enforced opening hours and capacity |
 | [v1.7.0](docs/releases/v1.7.0.md) | **Helios** | Voice | Spoken calls on the wall display, Urdu customer pages, running late without losing your number, daily summary email |
 | [v1.6.5](docs/releases/v1.6.5.md) | **Sirius** | Clarity | Private ticket data, steady forecasts on the last 28 days, zero known vulnerabilities, one full-width frame for every page |
@@ -573,7 +574,7 @@ For the change log, see [CHANGELOG.md](CHANGELOG.md); full per-release notes liv
 
 ## 🧪 Testing
 
-The backend ships **147 tests** (Jest + Supertest) covering the
+The backend ships **148 tests** (Jest + Supertest) covering the
 queue engine, shared desks, referral, custom queues, RBAC, messaging, notifications,
 sharing, uploads, the AI assistant, and every auth/error path. The Firebase
 layer is mocked in-memory, so the suite runs with **no external services**:
@@ -584,7 +585,8 @@ cd backend && npm test
 
 The frontend gate is the production build (`npm run build`); UI flows are
 verified manually in **both light and dark mode**. The analytics pipeline
-has a CI smoke test (`python run_pipeline.py --days 5 --skip-charts`).
+has a CI smoke test and 12 tests for the retraining rules
+(`python -m unittest discover -s tests`).
 See [docs/Development.md](docs/Development.md).
 
 ## 🛡️ Security

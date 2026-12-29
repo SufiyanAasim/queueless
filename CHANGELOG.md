@@ -4,6 +4,34 @@ All notable changes to the QueueLess project will be documented in this file.
 
 ---
 
+## QueueLess v1.8.5 — Lyra
+
+Codename **Lyra** · _Grid_. Five packages move to their new major versions, and the forecast can learn from real visits every week.
+
+### ⬆️ Dependencies
+
+- Backend: Express 5.3, Nodemailer 11.1 and the MongoDB 8 driver. It needs Node 22.24 or newer.
+- Frontend: Tailwind CSS 4.3 and Firebase 13.5. Building it needs Node 24.12 or newer.
+- The pages look the same as before. Defaults that Tailwind 4 changed are set back.
+- `npm audit` reports nothing in either package.
+
+### 🧠 Weekly retraining
+
+- A GitHub Actions workflow trains a new model on the real visits in MongoDB every Monday, or by hand.
+- The new model has to be at least 1% closer than the live one on the newest visits. Then it is proposed as a pull request.
+- Visits that auto mode closed are left out. Events never leave the runner, and staff names are never fetched.
+
+### 🐛 Fixed
+
+- A request without a body gets a normal answer under Express 5 instead of a server error.
+- A failed start, such as a port already in use, is reported and stops the server.
+
+### 🧪 Tests
+
+- The backend has 148 tests, and the retraining rules have 12 of their own.
+
+---
+
 ## QueueLess v1.8.0 — Kepler
 
 Codename **Kepler** · _Orbit_. Several desks share one line, people who missed their call can come back, priority customers can take turns, and closed or full counters stop giving out tokens.
