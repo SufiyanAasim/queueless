@@ -1,6 +1,9 @@
 const router = require('express').Router();
 const asyncHandler = require('../utils/asyncHandler');
 const { refs } = require('../config/firebase');
+const { currentBranch } = require('../config/branch');
+const { openBranches } = require('../services/branch.service');
+const { branchFromToken } = require('../middleware/branch');
 
 router.use('/auth',     require('./auth.routes'));
 router.use('/tokens',   require('./token.routes'));
@@ -11,16 +14,19 @@ router.use(require('./messaging.routes')); // /conversations, /directory (per-ro
 router.use(require('./share.routes'));     // /shares (auth), /share/:id (public capability)
 router.use(require('./upload.routes'));    // /uploads (auth) — RTDB-backed shared files
 
-router.post('/feedback', asyncHandler(require('../controllers/feedback.controller').submitFeedback));
+router.use('/training', require('./training.routes'));
+
+router.post('/feedback', branchFromToken(req => req.body.tokenId), asyncHandler(require('../controllers/feedback.controller').submitFeedback));
 
 router.get('/config', asyncHandler(async (req, res) => {
   const queueAdminService = require('../services/queueAdmin.service');
   const analyticsService = require('../services/analytics.service');
   const config = require('../config/env');
-  const [snap, activeQueues, stats] = await Promise.all([
+  const [snap, activeQueues, stats, branches] = await Promise.all([
     refs.appConfig().once('value'),
     queueAdminService.getActiveQueues().catch(() => []),
     analyticsService.getTrafficStats().catch(() => ({})),
+    openBranches(),
   ]);
   // The summary settings hold staff email addresses, and this answer is public.
   const { summaryEmails, summaryTime, summarySentOn, ...cfg } = snap.val() || { industry: 'general', orgName: 'QueueLess' };
@@ -29,7 +35,8 @@ router.get('/config', asyncHandler(async (req, res) => {
   // Custom queues (admin-defined) take precedence over the static industry
   // profile on the frontend; empty array means "fall back to industry defaults".
   const serviceSeconds = Object.fromEntries(Object.entries(stats.serviceTimes || {}).map(([k, v]) => [k, v.seconds]));
-  res.json({ ...cfg, queues: activeQueues, avgServiceSeconds, serviceSeconds, busyHours: analyticsService.busyHours(stats) });
+  res.json({ ...cfg, queues: activeQueues, avgServiceSeconds, serviceSeconds, busyHours: analyticsService.busyHours(stats),
+    branch: currentBranch(), branches: branches.map(({ id, name }) => ({ id, name })) });
 }));
 
 // Public: live announcement (used by display board + customer pages)

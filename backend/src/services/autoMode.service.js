@@ -3,13 +3,12 @@ const analytics = require('./analytics.service');
 const config = require('../config/env');
 const { localHour } = require('../utils/localTime');
 const { refs } = require('../config/firebase');
+const { perBranch } = require('../config/branch');
 const { BUILT_IN_SERVICES } = require('../config/services');
 
-let autoInterval = null;
-let activeServices = [];
-// Bumped on every start and stop. A tick that was already running when auto mode
-// was stopped sees a different value and must not start it again.
-let generation = 0;
+// `generation` is bumped on every start and stop. A tick that was already running
+// when auto mode was stopped sees a different value and must not start it again.
+const modes = perBranch(() => ({ interval: null, services: [], generation: 0 }));
 
 async function getOptimalIntervalSeconds() {
   const stats = await analytics.getTrafficStats();
@@ -26,7 +25,7 @@ async function getOptimalIntervalSeconds() {
 }
 
 async function tick() {
-  for (const service of activeServices) {
+  for (const service of modes().services) {
     try {
       const { called } = await queueService.getActiveQueue();
       const desks = [...new Set(called.filter(t => t.service === service).map(t => t.desk ?? null))];
@@ -38,8 +37,9 @@ async function tick() {
 }
 
 async function startAutoMode(services) {
+  const mode = modes();
   stop();
-  const run = ++generation;
+  const run = ++mode.generation;
 
   const intervalSeconds = await getOptimalIntervalSeconds();
 
@@ -54,36 +54,37 @@ async function startAutoMode(services) {
     }
   }
   // Another start or a stop came in while the interval was being worked out.
-  if (run !== generation) return { intervalSeconds, services };
-  activeServices = services;
+  if (run !== mode.generation) return { intervalSeconds, services };
+  mode.services = services;
 
   await refs.queueState().update({
-    autoMode: { enabled: true, intervalSeconds, startedAt: Date.now(), services: activeServices },
+    autoMode: { enabled: true, intervalSeconds, startedAt: Date.now(), services },
   });
-  if (run !== generation) return { intervalSeconds, services };
+  if (run !== mode.generation) return { intervalSeconds, services };
 
-  autoInterval = setInterval(async () => {
+  mode.interval = setInterval(async () => {
     await tick();
     // Dynamically recalculate interval each cycle and restart if it changed significantly.
     const newInterval = await getOptimalIntervalSeconds();
-    if (run === generation && Math.abs(newInterval - intervalSeconds) > 10) {
-      await startAutoMode(activeServices);
+    if (run === mode.generation && Math.abs(newInterval - intervalSeconds) > 10) {
+      await startAutoMode(services);
     }
   }, intervalSeconds * 1000);
 
-  console.log(`[autoMode] Started — interval ${intervalSeconds}s, services: ${activeServices.join(', ')}`);
-  return { intervalSeconds, services: activeServices };
+  console.log(`[autoMode] Started — interval ${intervalSeconds}s, services: ${services.join(', ')}`);
+  return { intervalSeconds, services };
 }
 
 function stop() {
-  if (autoInterval) {
-    clearInterval(autoInterval);
-    autoInterval = null;
+  const mode = modes();
+  if (mode.interval) {
+    clearInterval(mode.interval);
+    mode.interval = null;
   }
 }
 
 async function stopAutoMode() {
-  generation++;
+  modes().generation++;
   stop();
   await refs.queueState().update({
     autoMode: { enabled: false, intervalSeconds: 0, startedAt: null },
@@ -103,7 +104,7 @@ async function resumeAutoMode() {
 }
 
 function isRunning() {
-  return autoInterval !== null;
+  return modes().interval !== null;
 }
 
 module.exports = { startAutoMode, stopAutoMode, resumeAutoMode, isRunning, getOptimalIntervalSeconds };

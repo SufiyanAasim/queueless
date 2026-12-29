@@ -7,6 +7,7 @@ import { useQueues } from '../hooks/useQueues.js';
 import { apiStaffQueue, apiStaffProfile, apiStaffCallNext, apiStaffSetDesk, apiStaffSkipToken, apiStaffTokenAction, apiSetStaffTokenNote, apiStaffReferToken } from '../services/api.js';
 import { useAppConfig } from '../hooks/useAppConfig.js';
 import { apiError, calledFor, clockTime, deskName, formatMinutes, isPriorityTier, tokenCode, waitedFor, waitingFor } from '../utils/tokens.js';
+import Answers from '../components/Answers.jsx';
 import DeskField from '../components/DeskField.jsx';
 import LiveTimer, { useNow } from '../components/LiveTimer.jsx';
 import ReferForm from '../components/ReferForm.jsx';
@@ -32,7 +33,7 @@ export default function StaffDashboard() {
   useEffect(() => {
     if (!signedIn) return;
     apiStaffProfile()
-      .then(p => updateStaff({ service: p.service, desk: p.desk, displayName: p.displayName }))
+      .then(p => updateStaff({ service: p.service, branch: p.branch, desk: p.desk, displayName: p.displayName }))
       .catch(e => { if (e.response?.status === 404) setError('This account is no longer active. Ask an admin for access.'); });
   }, [signedIn, updateStaff]);
 
@@ -106,6 +107,7 @@ export default function StaffDashboard() {
                   <div className="mt-2"><TierChip token={called} /></div>
                 </div>
               </div>
+              <Answers answers={called.answers} className="mt-4 tile px-4 py-2.5" />
               {called.referralReason && <p className="mt-4 tile px-4 py-2.5 text-sm"><span className="font-semibold">Why they were referred: </span>{called.referralReason}</p>}
               <div className="mt-5 pt-5 border-t border-rule space-y-4">
                 <TokenNote key={called.id} token={called} save={apiSetStaffTokenNote} onDone={refresh} />

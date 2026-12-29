@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
+import { currentBranch, switchBranch } from '../utils/branch.js';
 import { apiLogin, TOKEN_KEY, ADMIN_USER_KEY } from '../services/api.js';
 
 const AuthContext = createContext(null);
@@ -17,6 +18,8 @@ export function AuthProvider({ children }) {
       const data = await apiLogin(username, password);
       localStorage.setItem(TOKEN_KEY, data.token);
       localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(data.user));
+      const { branches } = data.user;
+      if (branches && !branches.includes(currentBranch())) { switchBranch(branches[0], '/admin'); return false; }
       setUser(data.user);
       return true;
     } catch (e) {

@@ -38,7 +38,7 @@ export const INDUSTRY_PROFILES = {
       { id: 'lab',            title: 'Lab Tests',        desc: 'Blood work, urine, diagnostics' },
       { id: 'pharmacy',       title: 'Pharmacy',         desc: 'Prescription pickup, medication' },
       { id: 'radiology',      title: 'Radiology',        desc: 'X-Ray, MRI, ultrasound' },
-      { id: 'emergency',      title: 'Emergency',        desc: 'Urgent care, always first' },
+      { id: 'emergency',      title: 'Emergency',        desc: 'Urgent care, always first', openOnHolidays: true },
     ],
   },
   restaurant: {
@@ -64,6 +64,8 @@ function mapCustomQueue(q) {
     capacity: q.capacity ?? null,
     avgServiceSeconds: q.avgServiceSeconds ?? null,
     workingHours: q.workingHours ?? null,
+    openOnHolidays: q.openOnHolidays === true || q.key === 'emergency',
+    questions: q.questions ?? null,
   };
 }
 

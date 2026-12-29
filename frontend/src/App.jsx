@@ -14,9 +14,11 @@ import AdminFeedback from './pages/AdminFeedback.jsx';
 import AdminStaff from './pages/AdminStaff.jsx';
 import AdminManage from './pages/AdminManage.jsx';
 import AdminQueues from './pages/AdminQueues.jsx';
+import AdminBranches from './pages/AdminBranches.jsx';
 import AdminQueueNew from './pages/AdminQueueNew.jsx';
 import AdminQueueEdit from './pages/AdminQueueEdit.jsx';
 import AdminAudit from './pages/AdminAudit.jsx';
+import AdminTraining from './pages/AdminTraining.jsx';
 import Credits from './pages/Credits.jsx';
 import Notifications from './pages/Notifications.jsx';
 import AssistantWorkspace from './pages/AssistantWorkspace.jsx';
@@ -29,6 +31,7 @@ import StaffKiosk from './pages/StaffKiosk.jsx';
 import StaffDashboard from './pages/StaffDashboard.jsx';
 import StaffProfile from './pages/StaffProfile.jsx';
 import StaffChangePassword from './pages/StaffChangePassword.jsx';
+import SelfService from './pages/SelfService.jsx';
 import Display from './pages/Display.jsx';
 import TokenHistory from './pages/TokenHistory.jsx';
 import BookAppointment from './pages/BookAppointment.jsx';
@@ -54,6 +57,7 @@ export default function App() {
           <Route path="/book"               element={<BookAppointment />} />
           <Route path="/history"            element={<TokenHistory />} />
           <Route path="/staff/login"        element={<StaffLogin />} />
+          <Route path="/self-service"       element={<SelfService />} />
           <Route path="/kiosk"              element={<StaffKiosk />} />
           <Route path="/staff"              element={<StaffDashboard />} />
           <Route path="/admin">
@@ -62,11 +66,13 @@ export default function App() {
             <Route path="setup"     element={<AdminSetup />} />
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="report"    element={<AdminReport />} />
+            <Route path="training"  element={<AdminTraining />} />
             <Route path="feedback"         element={<AdminFeedback />} />
             <Route path="staff"            element={<AdminStaff />} />
             <Route path="queues"           element={<AdminQueues />} />
             <Route path="queues/new"       element={<AdminQueueNew />} />
             <Route path="queues/:id"       element={<AdminQueueEdit />} />
+            <Route path="branches"         element={<AdminBranches />} />
             <Route path="manage"           element={<AdminManage />} />
             <Route path="audit"            element={<AdminAudit />} />
             <Route path="appointments"     element={<AdminAppointments />} />

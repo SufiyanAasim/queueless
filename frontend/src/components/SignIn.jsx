@@ -14,6 +14,7 @@ export default function SignIn({ title, sub, onSubmit, loading, error, children 
     <div className="max-w-md mx-auto py-6 sm:py-14">
       {flash === 'signed-out' && <Notice tone="success" className="mb-3">You are signed out.</Notice>}
       {flash === 'expired' && <Notice className="mb-3">Your session ended. Please sign in again.</Notice>}
+      {flash === 'branch-closed' && <Notice className="mb-3">Your branch has closed. Ask an admin to move you to another one.</Notice>}
       <div className="panel p-6 sm:p-8">
         <p className="text-sm text-graphite">{cfg.orgName}</p>
         <h1 className="page-title mt-1">{title}</h1>

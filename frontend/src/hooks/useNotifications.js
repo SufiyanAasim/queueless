@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useStaff } from '../context/StaffContext.jsx';
 import { db, ref, onValue } from '../firebase.js';
 import { apiNotifications, apiMarkNotificationRead, apiMarkAllNotificationsRead } from '../services/api.js';
+import { currentBranch, switchBranch } from '../utils/branch.js';
 import { openDock } from '../utils/docks.js';
 
 /** The signed-in person's notifications, refreshed whenever the server signals a change. */
@@ -30,6 +31,12 @@ export function useNotifications() {
   }, [me, load]);
 
   const open = async (n) => {
+    // News from another branch opens there.
+    if (n.branch && n.branch !== currentBranch() && n.link?.startsWith('/')) {
+      try { await apiMarkNotificationRead(n.id); } catch { /* stays unread */ }
+      switchBranch(n.branch, n.link);
+      return;
+    }
     // Message notifications point at the messaging panel, not at a page.
     if (n.link === '#messages') openDock('messages');
     else if (n.link?.startsWith('/')) navigate(n.link);

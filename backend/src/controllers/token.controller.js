@@ -1,7 +1,7 @@
 const queueService = require('../services/queue.service');
 
 async function takeToken(req, res) {
-  const { service, email, priority, groupSize, patientName, note } = req.body || {};
+  const { service, email, priority, groupSize, patientName, note, answers } = req.body || {};
   const token = await queueService.issueToken({
     service,
     email: email || null,
@@ -9,6 +9,7 @@ async function takeToken(req, res) {
     groupSize: groupSize || 1,
     patientName: patientName || null,
     note: note || null,
+    answers: answers || null,
   });
   res.status(201).json({ message: 'Token issued successfully.', token: { ...queueService.publicToken(token), patientName: token.patientName } });
 }

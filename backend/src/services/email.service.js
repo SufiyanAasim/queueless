@@ -130,7 +130,7 @@ async function sendSummaryEmail({ to, summary }) {
   if (!t) throw new Error('Email is not set up on the server.');
   const rows = summaryRows(summary);
   const day = new Date(`${summary.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const link = `${config.frontendUrl}/admin/analytics`;
+  const link = `${config.frontendUrl}/admin/analytics${summary.branch ? `?branch=${summary.branch}` : ''}`;
   // Blind copies: recipients need not see each other's addresses.
   await t.sendMail({
     from: `"QueueLess" <${config.email.from}>`,

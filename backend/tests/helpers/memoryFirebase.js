@@ -1,3 +1,5 @@
+const { buildRefs } = require('../../src/config/refs');
+
 /**
  * In-memory stand-in for src/config/firebase. It copies the Realtime Database
  * behaviour the services depend on: null deletes a key, update() accepts
@@ -68,51 +70,7 @@ function createMemoryFirebase() {
     };
   }
 
-  const refs = {
-    queueState: () => makeRef('queue/state'),
-    tokens: () => makeRef('queue/tokens'),
-    token: (id) => makeRef(`queue/tokens/${id}`),
-    board: () => makeRef('queue/board'),
-    counter: () => makeRef('queue/counter'),
-    announcement: () => makeRef('queue/announcement'),
-    admins: () => makeRef('admins'),
-    admin: (u) => makeRef(`admins/${u}`),
-    staff: () => makeRef('staff'),
-    staffMember: (u) => makeRef(`staff/${u}`),
-    presence: () => makeRef('presence'),
-    presenceMember: (u) => makeRef(`presence/${u}`),
-    appConfig: () => makeRef('config'),
-    dayCount: () => makeRef('dayCount'),
-    queues: () => makeRef('queues'),
-    queueDef: (id) => makeRef(`queues/${id}`),
-    conversations: () => makeRef('conversations'),
-    conversationMeta: (id) => makeRef(`conversations/${id}/meta`),
-    conversationMessages: (id) => makeRef(`conversations/${id}/messages`),
-    conversationMessage: (id, mid) => makeRef(`conversations/${id}/messages/${mid}`),
-    conversationReads: (id) => makeRef(`conversations/${id}/reads`),
-    conversationRead: (id, u) => makeRef(`conversations/${id}/reads/${u}`),
-    messageSignal: () => makeRef('signals/messages'),
-    notifications: (u) => makeRef(`notifications/${u}`),
-    notification: (u, id) => makeRef(`notifications/${u}/${id}`),
-    notificationSignal: () => makeRef('signals/notifications'),
-    aiConversations: (u) => makeRef(`aiConversations/${u}`),
-    aiConversation: (u, cid) => makeRef(`aiConversations/${u}/${cid}`),
-    aiConversationMeta: (u, cid) => makeRef(`aiConversations/${u}/${cid}/meta`),
-    aiConversationMessages: (u, cid) => makeRef(`aiConversations/${u}/${cid}/messages`),
-    aiConversationMessage: (u, cid, mid) => makeRef(`aiConversations/${u}/${cid}/messages/${mid}`),
-    shares: () => makeRef('shares'),
-    share: (id) => makeRef(`shares/${id}`),
-    auditLogs: () => makeRef('auditLogs'),
-    auditLog: (id) => makeRef(`auditLogs/${id}`),
-    uploads: () => makeRef('uploads'),
-    upload: (id) => makeRef(`uploads/${id}`),
-    uploadIndex: (o) => makeRef(`uploadIndex/${o}`),
-    uploadIndexEntry: (o, id) => makeRef(`uploadIndex/${o}/${id}`),
-    feedback: () => makeRef('feedback'),
-    feedbackEntry: (t) => makeRef(`feedback/${t}`),
-    appointments: () => makeRef('appointments'),
-    appointment: (id) => makeRef(`appointments/${id}`),
-  };
+  const refs = buildRefs(makeRef);
 
   return { admin: {}, db: { ref: makeRef }, refs, __store: store };
 }

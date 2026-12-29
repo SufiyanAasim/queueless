@@ -39,7 +39,7 @@ async function react(req, res) {
 async function directory(req, res) {
   const [adminsSnap, staff] = await Promise.all([
     refs.admins().once('value'),
-    staffService.listStaff(),
+    staffService.listStaff({ everywhere: true }),
   ]);
   const admins = Object.values(adminsSnap.val() || {}).map(a => ({
     username: a.username,

@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const Joi = require('joi');
 const { refs } = require('../config/firebase');
 const { localDate, localTime } = require('../utils/localTime');
+const { minutesToClose, REASONS } = require('./availability.service');
+const { readAnswers } = require('./questions.service');
 
 const bookingSchema = Joi.object({
   name: Joi.string().trim().min(1).max(100).required(),
@@ -12,6 +14,7 @@ const bookingSchema = Joi.object({
     .messages({ 'string.pattern.base': 'timeSlot must be in HH:MM format.' }),
   phone: Joi.string().trim().max(30).allow('', null),
   email: Joi.string().trim().email({ tlds: { allow: false } }).max(200).allow('', null),
+  answers: Joi.object().pattern(/^[a-z0-9]{4,12}$/, Joi.string().max(200).allow('', null)).max(10).allow(null),
 });
 
 function badRequest(message) {
@@ -33,6 +36,12 @@ async function book(input) {
     throw badRequest('That time has already passed. Please pick a later slot.');
   }
 
+  const [queues, cfg] = await Promise.all([refs.queues().once('value'), refs.appConfig().once('value')]);
+  const queue = Object.values(queues.val() || {}).find(q => q.key === value.service && !q.archived && q.enabled !== false);
+  const holidays = queue?.openOnHolidays || value.service === 'emergency' ? null : cfg.val()?.holidays;
+  if (minutesToClose(queue?.workingHours, value.timeSlot, value.date, holidays) === 0) throw badRequest(REASONS.hours);
+  const answers = readAnswers(queue?.questions, value.answers);
+
   const id = crypto.randomUUID();
   const record = {
     id,
@@ -45,6 +54,7 @@ async function book(input) {
     bookedAt: Date.now(),
     status: 'pending',
     note: null,
+    answers,
   };
   await refs.appointment(id).set(record);
   return record;

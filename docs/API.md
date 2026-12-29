@@ -8,24 +8,43 @@ public. Errors return `{ "error": "<message>" }` with a proper status code
 Auth tiers: **public** · **staff** (staff or any admin tier) ·
 **admin** (manager+) · **superadmin**.
 
+## Branches
+
+With several branches, send `X-Branch: <id>` to say which one a request is
+about. Without it, the first branch (`main`) is meant. Token ids carry their
+branch, so `/tokens/:id` and `/feedback` need no header, and staff always act in
+their own branch.
+
+An unknown or closed branch returns 404 with code `BRANCH`. An admin without
+access gets 403 with code `BRANCH_DENIED` and `branches`, the ids they may use.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/admin/branches` | admin | The branches this admin may use, with today's figures |
+| POST | `/admin/branches` | admin+ of every branch | `{name, location?, copyFrom?}` |
+| PUT | `/admin/branches/:id` | admin+ of every branch | Rename `{name}` |
+| PUT | `/admin/branches/:id/archive` | admin+ of every branch | Close or reopen `{archived}`. 409 while people are in line. `main` cannot be closed |
+| PUT | `/admin/staff/:username/branch` | admin of both branches | Move `{branch}` |
+| PUT | `/admin/admins/:username/branches` | admin+ of every branch | `{branches: [ids]}`, or `null` for all |
+
 ## Health & config
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/health` | public | Liveness probe |
-| GET | `/config` | public | Org config + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
+| GET | `/config` | public | Org config, `branch` and the open `branches` + active custom queues + live `avgServiceSeconds` and `serviceSeconds` per counter, and `busyHours` (share of the busiest hour, `null` before three days and 30 visits) |
 | GET | `/announcement` | public | Current broadcast banner |
 
 ## Tokens (customer)
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?}`. 423 with code `HOURS`, `FULL` or `CLOSING` when the counter gives out no tokens |
+| POST | `/tokens` | public (rate-limited 10/min) | Issue token — `{service, email?, priority?, groupSize?, patientName?, answers?}`, where `answers` maps a question's id to the answer. 400 with code `ANSWERS` when one is missing or wrong. 423 with code `HOURS`, `FULL` or `CLOSING` when the counter gives out no tokens |
 | GET | `/tokens/:id` | public | Live status: position, ETA, queue state. Never the name or the note |
 | POST | `/tokens/:id/requeue` | public | Re-issue an expired token (≤ 2 h, once per ticket) |
 | POST | `/tokens/:id/late` | public (rate-limited 60/min) | Let up to three waiting people go first → `{passed, token}` (twice per ticket, 409 when nobody is behind) |
 | POST | `/tokens/:id/back` | public (rate-limited 60/min) | Return after a missed call with the same number → `{token}` (within 30 min, once per ticket) |
-| POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot}` |
+| POST | `/appointments` | public | Book appointment `{name, service, date, timeSlot, answers?}`. 400 when the counter is closed at that time |
 | POST | `/feedback` | public | Rate a served token `{tokenId, rating, comment?}` |
 
 ## Auth
@@ -61,7 +80,7 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 |--------|----------|-------------|
 | GET | `/admin/queues` | List (incl. archived) |
 | GET | `/admin/queues/overview` | Live cards: waiting, serving, est. wait |
-| POST | `/admin/queues` | Create `{label, prefix?, capacity?, avgServiceSeconds?, workingHours?}` |
+| POST | `/admin/queues` | Create `{label, prefix?, capacity?, avgServiceSeconds?, workingHours?, openOnHolidays?, questions?}`. `workingHours` is `{open, close, days?}`, and `days` holds exceptions such as `{fri: {open, close}, sun: {closed: true}}`. A question is `{label, type, required?, options?}` with type `text`, `choice` or `yesno` |
 | GET/PUT | `/admin/queues/:id` | Fetch / edit |
 | PUT | `/admin/queues/:id/enabled` · `/archive` | Toggle / archive |
 | DELETE | `/admin/queues/:id` | Delete (blocked while active tokens exist) |
@@ -87,8 +106,10 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 |--------|----------|-------------|
 | GET | `/admin/analytics` | Traffic stats for the last 28 days: peaks, distribution, trend, drop-off |
 | GET | `/admin/analytics/staff` | Per-staff performance (Mongo aggregation) |
-| GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) |
+| GET | `/admin/analytics/export` | Enriched CSV (token #, counter, org name) of the current branch |
 | GET | `/admin/predictions` | Wait forecasts, congestion alerts, recommendations |
+| GET | `/admin/training` | Retraining status: `{model, cluster, visits, pipeline}`. Each part has its own `state`, so one that is down does not hide the others |
+| GET | `/training/events` | For the weekly retraining only, with `TRAINING_KEY` as the bearer token. CSV with event type, counter, time, durations and branch. 404 when no key is set. 10 requests per 15 minutes |
 | GET | `/admin/audit` | Append-only audit log (last 200) |
 
 ## Accounts & RBAC
@@ -98,11 +119,11 @@ Auth tiers: **public** · **staff** (staff or any admin tier) ·
 | GET | `/admin/staff` · POST · DELETE `/admin/staff/:username` | admin | Staff CRUD |
 | PUT | `/admin/staff/:username/service` | admin | Assign to queue |
 | GET | `/admin/admins` | admin | List admin accounts |
-| POST | `/admin/admins` | admin+ | Create `{username, password, displayName?, role: admin\|manager}` |
+| POST | `/admin/admins` | admin+ | Create `{username, password, displayName?, role: admin\|manager, branches?}` |
 | PUT | `/admin/admins/:username/role` | superadmin | Change role |
 | DELETE | `/admin/admins/:username` | admin+ | Delete (superadmin protected) |
 | GET/PUT | `/admin/profile` · POST `/admin/change-password` | admin | Own account |
-| GET/PUT | `/admin/config` | admin | Org settings, including `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
+| GET/PUT | `/admin/config` | admin | Org settings, including `holidays` (`[{date, name?}]`, max 60), `summaryEmails` (max 5) and `summaryTime`, which `/config` leaves out |
 | POST | `/admin/summary/send` | admin | Email today's summary now |
 
 ## AI assistant (staff)

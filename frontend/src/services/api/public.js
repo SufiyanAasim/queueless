@@ -1,13 +1,14 @@
 import { api } from './client.js';
 
 // Public, unauthenticated endpoints (customer-facing).
-export const apiTakeToken = (service, email, priority, groupSize, patientName) =>
+export const apiTakeToken = (service, email, priority, groupSize, patientName, answers) =>
   api.post('/tokens', {
     service,
     email: email || undefined,
     priority: priority || undefined,
     groupSize: groupSize > 1 ? groupSize : undefined,
     patientName: patientName?.trim() || undefined,
+    answers,
   }).then(r => r.data.token);
 
 export const apiTokenStatus    = (id) => api.get(`/tokens/${id}`).then(r => r.data);

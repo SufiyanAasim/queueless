@@ -35,7 +35,29 @@ Customer browser ──REST──▶ Express API ──Admin SDK──▶ Fireba
   `queue/announcement` and `signals`. The board lists active tokens by number,
   with their counter, status, times and place in line. Names, notes, emails and ticket ids
   stay in `queue/tokens`, which only the API reads.
+- **The same nodes exist per branch**, under `branches/<id>/…`.
 - **MongoDB + CSV** are the analytical event log (dual-write, both optional).
+
+## Branches
+
+The first branch, `main`, keeps the paths at the root of the database. Every
+other branch has the same tree under `branches/<id>`, and `branchList` names them
+all. `backend/src/config/refs.js` is the one table of paths, split into what a
+branch has for itself and what the organisation shares.
+
+A middleware settles the branch of a request and keeps it in an
+`AsyncLocalStorage` (`config/branch.js`), so services ask for a path and get the
+right one. Jobs on a timer run once per open branch. The branch comes from:
+
+1. the token's id: `<uuid>` in the first branch, `<uuid>_<branch>` elsewhere;
+2. the account, for staff;
+3. the `X-Branch` header, checked against the account for admins.
+
+Analytics events carry a `branch`. Older events have none and count as `main`.
+
+In the browser the branch is read once when the page loads, and changing it loads
+the page again (`frontend/src/utils/branch.js`). No data of the old branch can
+stay on the screen.
 
 ## Real-time model (no Firebase Auth required)
 
@@ -90,6 +112,18 @@ The result is a compact `predictions.json` (`schemaVersion: 2`). The backend
 loads it (mtime-cached, with a copy shipped in `backend/models/`) and blends it
 with the last 28 days of live visits, which count for more as they build up.
 The shipped copy is trained on simulated visits and says so in its `source`.
+
+`analytics/models/retrain.py` decides whether a new model may replace the live
+one. Both guess the newest visits, which neither has seen, and the new one has
+to be at least 1% closer. A weekly workflow gets the events from the backend, so
+that only the backend needs the database, and proposes the winner as a pull
+request ([setup](Deployment.md#weekly-retraining)).
+
+The admin's **Model training** page reads three places, all read-only
+(`backend/src/services/training.service.js`): the model file, MongoDB, and
+GitHub's public API for the workflow runs. Answers are kept for 15 seconds to 5
+minutes. The rules and step names it shares with the scripts and the workflow
+are compared by `backend/tests/training.test.js`.
 
 ## Free-tier constraints (deliberate)
 

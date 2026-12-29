@@ -153,7 +153,9 @@ def train_arrivals(df: pd.DataFrame) -> dict:
     if issued.empty:
         return {"byHour": {}, "byWeekdayHour": {}, "avgPerHour": 0.0, "days": 0}
 
-    days = issued.groupby("date")["weekday"].first()
+    # Two branches on one day are two days of one branch.
+    place = issued["branch"].fillna("main") if "branch" in issued else "main"
+    days = issued.assign(place=place).groupby(["date", "place"])["weekday"].first()
     by_hour = (issued.groupby("hour").size() / len(days)).round(2)
     # A few tokens a month is not a pattern.
     by_hour = by_hour[by_hour >= 0.25]

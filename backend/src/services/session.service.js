@@ -7,6 +7,7 @@
  * database read per request.
  */
 const { refs } = require('../config/firebase');
+const { MAIN } = require('../config/branch');
 const { isSafeKey } = require('../utils/account');
 
 const CACHE_MS = 10 * 1000;
@@ -32,8 +33,8 @@ async function resolveSession(payload) {
   if (!account) return null;
   if (account.sessionsValidFrom && payload.iat < account.sessionsValidFrom) return null;
   return payload.role === 'staff'
-    ? { ...payload, service: account.service }
-    : { ...payload, role: account.role || 'admin' };
+    ? { ...payload, service: account.service, branch: account.branch || MAIN }
+    : { ...payload, role: account.role || 'admin', branches: account.role === 'superadmin' ? null : account.branches || null };
 }
 
 /** Forget what is cached for an account that has just changed. */

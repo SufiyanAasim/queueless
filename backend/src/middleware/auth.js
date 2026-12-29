@@ -2,6 +2,8 @@ const authService = require('../services/auth.service');
 const { resolveSession } = require('../services/session.service');
 const asyncHandler = require('../utils/asyncHandler');
 const { isAdminTier, atLeast } = require('../config/roles');
+const { currentBranch, runInBranch } = require('../config/branch');
+const { mayUse, openBranches } = require('../services/branch.service');
 
 /** The signed-in user, or null after answering 401. */
 async function authenticate(req, res) {
@@ -28,13 +30,30 @@ async function authenticate(req, res) {
   return user;
 }
 
+/**
+ * Goes on inside the right branch. Staff always work in their own. Admins work
+ * in the one they are looking at, if they may.
+ */
+async function goOn(user, req, res, next) {
+  req.user = user;
+  const open = await openBranches();
+  if (user.role === 'staff') {
+    if (!open.some(b => b.id === user.branch)) return res.status(403).json({ error: 'Your branch is closed. Ask an admin for access.' });
+    return runInBranch(user.branch, next);
+  }
+  if (mayUse(user, currentBranch())) return next();
+  return res.status(403).json({
+    error: 'Your account has no access to this branch.', code: 'BRANCH_DENIED',
+    branches: open.map(b => b.id).filter(id => mayUse(user, id)),
+  });
+}
+
 // Admin area: any admin-tier role (superadmin / admin / manager).
 const requireAdmin = asyncHandler(async (req, res, next) => {
   const payload = await authenticate(req, res);
   if (!payload) return;
   if (!isAdminTier(payload.role)) return res.status(403).json({ error: 'Forbidden - admin access required.' });
-  req.user = payload;
-  next();
+  await goOn(payload, req, res, next);
 });
 
 // Admin-tier OR staff (used for shared features like messaging and the assistant).
@@ -42,8 +61,7 @@ const requireStaff = asyncHandler(async (req, res, next) => {
   const payload = await authenticate(req, res);
   if (!payload) return;
   if (!(isAdminTier(payload.role) || payload.role === 'staff')) return res.status(403).json({ error: 'Forbidden.' });
-  req.user = payload;
-  next();
+  await goOn(payload, req, res, next);
 });
 
 // Require a minimum admin-tier role (e.g. 'admin' for account management,
@@ -55,9 +73,14 @@ function requireRole(minRole) {
     if (!isAdminTier(payload.role) || !atLeast(payload.role, minRole)) {
       return res.status(403).json({ error: `Forbidden - ${minRole} role or higher required.` });
     }
-    req.user = payload;
-    next();
+    await goOn(payload, req, res, next);
   });
 }
 
-module.exports = { requireAdmin, requireStaff, requireRole };
+// For what belongs to the whole organisation: accounts and the branches themselves.
+function requireAllBranches(req, res, next) {
+  if (req.user.branches) return res.status(403).json({ error: 'Only an admin of every branch can do this.' });
+  return next();
+}
+
+module.exports = { requireAdmin, requireStaff, requireRole, requireAllBranches };

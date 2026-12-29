@@ -71,7 +71,24 @@ export default {
   'No service is open': 'کوئی خدمت کھلی نہیں',
   'Your token could not be issued. Check your connection and try again.': 'ٹوکن جاری نہیں ہو سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔',
 
+  Yes: 'ہاں',
+  No: 'نہیں',
+  'Closed today': 'آج بند ہے',
+  'We are closed today.': 'ہم آج بند ہیں۔',
+
+  // Kiosk at the entrance
+  'Touch a service to take a token.': 'ٹوکن لینے کے لیے خدمت کو چھوئیں۔',
+  Back: 'واپس',
+  'Get my token': 'میرا ٹوکن دیں',
+  'Many people are taking tokens right now. Please wait a minute and try again.': 'اس وقت بہت سے لوگ ٹوکن لے رہے ہیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔',
+  'Your token could not be issued. Please ask the staff.': 'ٹوکن جاری نہیں ہو سکا۔ براہِ کرم عملے سے پوچھیں۔',
+  'Please take your printed token.': 'براہِ کرم اپنا چھپا ہوا ٹوکن لے لیں۔',
+  'Please remember your number, or scan the code.': 'اپنا نمبر یاد رکھیں، یا کوڈ اسکین کریں۔',
+  'Scan to follow your place on your phone.': 'اپنے فون پر باری دیکھنے کے لیے اسکین کریں۔',
+
   // Booking
+  'Closed on this day': 'اس دن بند ہے',
+  'No times are left on this day. Please pick another one.': 'اس دن کوئی وقت باقی نہیں۔ کوئی اور دن چنیں۔',
   'Ask for a time. Staff confirm each request.': 'وقت کی درخواست دیں۔ عملہ ہر درخواست کی تصدیق کرتا ہے۔',
   Day: 'دن',
   Time: 'وقت',
@@ -274,4 +291,9 @@ export default {
   Reservation: 'پہلے سے بک', 'Booked / reserved seating': 'پہلے سے بک کی ہوئی نشست',
   Takeaway: 'ساتھ لے جائیں', 'Order pickup, no seating needed': 'آرڈر لینا، بیٹھنے کی ضرورت نہیں',
   'Bar / Lounge': 'مشروبات / لاؤنج', 'Bar seating & drinks': 'لاؤنج میں نشست اور مشروبات',
+  // Branches
+  'Which branch are you visiting?': 'آپ کس برانچ میں آ رہے ہیں؟',
+  'Each branch has its own queue. You can change this at any time.': 'ہر برانچ کی اپنی قطار ہے۔ آپ اسے کسی بھی وقت بدل سکتے ہیں۔',
+  'Branch': 'برانچ',
+  'This branch is closed.': 'یہ برانچ بند ہے۔',
 };

@@ -1,5 +1,5 @@
 import { getServices, getServiceLabel } from './industry.js';
-import { unavailable } from './availability.js';
+import { holidaysFor, unavailable } from './availability.js';
 
 /** Priority and referred tokens are served before regular ones. */
 export const isPriorityTier = (t) => t.priority === 'priority' || t.referred === true;
@@ -77,7 +77,7 @@ export function serviceWaits(services, tokens, cfg, priority = false) {
     const count = tokens.filter(t => t.status === 'waiting' && t.service === s.id).length;
     const each = s.avgServiceSeconds || cfg.serviceSeconds?.[s.id] || cfg.avgServiceSeconds || 180;
     const waitSeconds = (count * each) / desksFor(tokens, s.id);
-    return { ...s, count, waitSeconds, reason: unavailable({ service: s, count, waitSeconds, lastTokens: cfg.lastTokens, priority }) };
+    return { ...s, count, waitSeconds, reason: unavailable({ service: s, count, waitSeconds, lastTokens: cfg.lastTokens, holidays: holidaysFor(s, cfg), priority }) };
   });
 }
 

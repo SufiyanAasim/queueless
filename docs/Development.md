@@ -9,7 +9,7 @@ moving them would break both pipelines. Mapping to the conventional layout:
 | Conventional | QueueLess equivalent |
 |--------------|----------------------|
 | `src/` | `frontend/src/`, `backend/src/`, `analytics/` |
-| `tests/` | `backend/tests/` (Jest + Supertest, 48 tests) |
+| `tests/` | `backend/tests/` (Jest + Supertest, 204 tests) and `analytics/tests/` (unittest, 17 tests) |
 | `scripts/` | `scripts/` (module-branch publisher) |
 | `config/` | `backend/src/config/`, `render.yaml`, `firebase/firebase.json` |
 | `docs/` | `docs/` |
@@ -32,6 +32,7 @@ npm run build            # production build
 cd analytics
 python run_pipeline.py                   # simulate → clean → analyse → charts
 python models/train_predictor.py         # export predictions.json
+python -m unittest discover -s tests     # rules for replacing the live model
 ```
 
 > **Windows note:** if the repo path contains `&` or parentheses

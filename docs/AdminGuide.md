@@ -15,8 +15,30 @@ one regular customer after every one to five priority ones. You can also stop
 giving out tokens once the people waiting fill the time until closing.
 
 **Daily summary by email**: up to five addresses and a time. The email has
-the day's totals and no customer names. It needs the SMTP settings on the
+the day's totals and no customer names. Each branch sends its own. It needs the SMTP settings on the
 server.
+
+## Branches (`/admin/branches`)
+
+Each branch has its own queues, settings, holidays, display board, bookings,
+feedback, staff and reports. The list at the top of the menu says which one you
+are looking at, and switches to another.
+
+- **Add a branch**: give it a name and choose whose counters to copy. Then switch
+  to it, check its settings, and add its staff.
+- **Compare**: the page shows today's figures of every branch and refreshes every
+  30 seconds.
+- **Close a branch**: possible once nobody is in line. Customers can no longer
+  choose it and its staff cannot work there. Nothing is deleted, and **Open
+  again** brings it back. The first branch cannot be closed.
+- **Staff** work in one branch. Move them on the **Staff** page, then check their
+  counter and desk in the new branch.
+- **Admins** can use every branch, or only the ones you tick on the **Admins**
+  page. Only an administrator of every branch can manage admins and branches.
+
+Messages, shared files, the audit log and the forecast model are shared by all
+branches. Open the display board and the kiosk from the branch they stand in: the
+address then keeps that branch.
 
 ## Display board (`/display`)
 
@@ -50,6 +72,35 @@ Capacity and working hours are enforced: customers cannot take a token at a
 full or closed counter. Priority customers are let in when it is full, and
 confirmed bookings always are. Hours use Pakistan time.
 
+**Hours that differ by day.** Choose **Set different hours for some days** and
+give a weekday its own times, or close it. A night shift such as 20:00 to 02:00
+belongs to the day it begins on.
+
+**Questions for the customer.** A queue can ask up to five: a short answer, one
+choice from a list, or yes or no. Staff see the answers next to the number. They
+are not copied to the analytics database, and they go when the queue is cleared.
+Answers given with a booking stay with that booking.
+
+## Holidays (`/admin/setup`)
+
+Add the days you are closed. Nobody can take a token or book a visit then, and
+the customer pages say why. The built-in Emergency counter stays open, and so
+does any queue with **Open on holidays too**. Past days are removed the next
+time you save the settings.
+
+## Customer kiosk (`/self-service`)
+
+A screen at the entrance where visitors touch a service and get a ticket. Under
+**Settings > Customer kiosk**, choose the paper and open the link on the device.
+
+- It starts over after 45 seconds without a touch, and 15 seconds after a
+  ticket. No ticket is kept on the device.
+- To print without a dialog, make the receipt printer the default and start
+  Chrome like this, with your own address:
+  `chrome --kiosk --kiosk-printing "https://your-site/self-service?paper=80"`
+- One network address can take 10 tokens a minute. Phones on the same Wi-Fi
+  count too.
+
 ## Analytics (`/admin/analytics`)
 
 Live data (auto-refresh 30 s) filtered to your current Industry Type /
@@ -57,6 +108,23 @@ custom queues — counters with no activity don't clutter the charts.
 Includes Smart Staffing recommendations, staff performance, predictive
 insights (trained ML with heuristic fallback), and the enriched CSV export
 (token numbers, serving counter, organisation name).
+
+## Model training (`/admin/training`)
+
+The forecast can learn from your own visits every week. This page shows how far
+that is:
+
+- **Database cluster**: whether MongoDB answers, how fast, and how much it holds.
+- **Visits to learn from**: three bars show what is still missing. Training
+  needs 100 finished visits over 5 days, and 30 that the live model has not
+  seen. Visits closed by auto mode do not count.
+- **Last training run**: how it ended, step by step, with the earlier runs and
+  the time of the next one.
+- **Model in use**: sample data, or your own visits.
+
+When a better model is found, a notice links to its pull request on GitHub.
+Merging it puts the model to work. The page only reads: runs are started on
+GitHub. See [Weekly retraining](Deployment.md#weekly-retraining) for the setup.
 
 ## Team & accounts
 
